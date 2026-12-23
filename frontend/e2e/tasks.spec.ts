@@ -177,3 +177,25 @@ test('shows older completed tasks after the first page', async ({ page, member, 
   await expect(row(page, 'Task 1.')).toBeVisible()
   await expect(page.locator('[data-row]')).toHaveCount(101)
 })
+
+test('keeps typed text when it cannot be saved', async ({ page, member }) => {
+  expect(member).toBeTruthy()
+  await addWithKeyboard(page, 'Draft')
+  await row(page, 'Draft').click()
+  const description = page.getByLabel('Description')
+  await page.route('**/api/v1/tasks/*', (route) =>
+    route.request().method() === 'PATCH' ? route.fulfill({ status: 500, json: {} }) : route.continue(),
+  )
+  await description.fill('A long explanation')
+  await description.blur()
+  await expect(page.getByText('The server answered with status 500.')).toBeVisible()
+  await expect(description).toHaveValue('A long explanation')
+
+  await page.unroute('**/api/v1/tasks/*')
+  const saved = page.waitForResponse((response) => response.request().method() === 'PATCH')
+  await description.focus()
+  await description.blur()
+  expect((await saved).ok()).toBe(true)
+  await page.reload()
+  await expect(description).toHaveValue('A long explanation')
+})

@@ -102,7 +102,7 @@ function TaskDetails({ task }: { task: Task }) {
           required
           maxLength={300}
           value={task.title}
-          onSave={(title) => change({ title })}
+          onSave={(title) => update.mutateAsync({ id: task.id, changes: { title } })}
           className="-ml-1.5 px-1.5 py-0.5 text-lg font-semibold"
         />
       </div>
@@ -112,7 +112,7 @@ function TaskDetails({ task }: { task: Task }) {
         placeholder="Add a description"
         maxLength={20000}
         value={task.description}
-        onSave={(description) => change({ description })}
+        onSave={(description) => update.mutateAsync({ id: task.id, changes: { description } })}
         className="mt-2 -ml-2 min-h-16 w-[calc(100%+1rem)] px-2 py-1"
       />
       <dl className="mt-4 grid gap-0.5 border-t pt-3">
@@ -218,7 +218,7 @@ function Subtasks({ task, done }: { task: Task; done: boolean }) {
               label="Subtask title"
               maxLength={300}
               value={subtask.title}
-              onSave={(next) => update.mutate({ id: subtask.id, changes: { title: next } })}
+              onSave={(next) => update.mutateAsync({ id: subtask.id, changes: { title: next } })}
               className={cn(
                 '-my-0.5 px-1',
                 subtask.completed_at && 'text-muted-foreground line-through decoration-input',

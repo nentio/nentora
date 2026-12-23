@@ -11,7 +11,7 @@ interface EditableTextProps {
   multiline?: boolean
   maxLength?: number
   className?: string
-  onSave: (value: string) => void
+  onSave: (value: string) => Promise<unknown>
 }
 
 export function EditableText({
@@ -26,13 +26,23 @@ export function EditableText({
 }: EditableTextProps) {
   const [draft, setDraft] = useState<string | null>(null)
 
-  function save() {
-    if (draft === null) return
+  async function save() {
+    if (draft === null) return true
     const next = multiline ? draft.trimEnd() : draft.trim()
-    if (next !== value && (next || !required)) onSave(next)
+    if (next === value || (!next && required)) return true
+    try {
+      await onSave(next)
+      return true
+    } catch {
+      return false
+    }
   }
 
-  const saveLatest = useEffectEvent(save)
+  async function finish() {
+    if (await save()) setDraft((current) => (current === draft ? null : current))
+  }
+
+  const saveLatest = useEffectEvent(() => void save())
 
   useEffect(() => {
     if (draft === null) return
@@ -52,10 +62,7 @@ export function EditableText({
       onChange={(event) =>
         setDraft(multiline ? event.target.value : event.target.value.replace(/\n/g, ' '))
       }
-      onBlur={() => {
-        save()
-        setDraft(null)
-      }}
+      onBlur={() => void finish()}
       onKeyDown={(event) => {
         if (event.nativeEvent.isComposing) return
         if (event.key === 'Enter' && (!multiline || event.metaKey || event.ctrlKey)) {

@@ -80,7 +80,7 @@ function ItemDetails({ item, milestones, confirmingDelete, onConfirmingDelete, o
         required
         maxLength={300}
         value={item.title}
-        onSave={(title) => change({ title })}
+        onSave={(title) => update.mutateAsync({ id: item.id, changes: { title } })}
         className="-ml-2 w-[calc(100%+1rem)] px-2 py-0.5 text-lg font-semibold"
       />
       <EditableText
@@ -89,7 +89,7 @@ function ItemDetails({ item, milestones, confirmingDelete, onConfirmingDelete, o
         placeholder="What is the idea, and why does it matter?"
         maxLength={20000}
         value={item.description}
-        onSave={(description) => change({ description })}
+        onSave={(description) => update.mutateAsync({ id: item.id, changes: { description } })}
         className="mt-2 -ml-2 min-h-24 w-[calc(100%+1rem)] px-2 py-1"
       />
       <dl className="mt-4 grid gap-0.5 border-t pt-3">
