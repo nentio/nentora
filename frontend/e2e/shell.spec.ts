@@ -1,0 +1,31 @@
+import { expect, test } from './fixtures.ts'
+
+test('shows the keyboard shortcuts and searches across both areas', async ({ page, member }) => {
+  expect(member).toBeTruthy()
+  await page.keyboard.press('?')
+  await expect(page.getByRole('dialog', { name: 'Keyboard shortcuts' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toBeHidden()
+
+  await page.keyboard.press('ControlOrMeta+k')
+  await page.getByPlaceholder('Search tasks, projects, and commands').fill('completed')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('heading', { name: 'Completed', level: 1 })).toBeVisible()
+})
+
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+
+  test('opens task details without focusing the delete button', async ({ page, member }) => {
+    expect(member).toBeTruthy()
+    await page.getByRole('button', { name: 'New task' }).tap()
+    await page.getByLabel('Task title').fill('Buy stamps')
+    await page.keyboard.press('Enter')
+    await page.locator('[data-row]', { hasText: 'Buy stamps' }).tap()
+    const sheet = page.getByRole('dialog', { name: 'Task details' })
+    await expect(sheet).toBeFocused()
+    await sheet.getByRole('button', { name: 'Close details' }).tap()
+    await expect(sheet).toBeHidden()
+    expect(await page.evaluate('document.documentElement.scrollWidth - window.innerWidth')).toBe(0)
+  })
+})
