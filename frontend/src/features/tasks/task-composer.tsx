@@ -18,6 +18,16 @@ import { PRIORITIES, priorityLabel } from './priority-labels'
 import { RecurrencePicker } from './recurrence-picker'
 import { describeRecurrence } from './recurrence'
 
+interface Draft {
+  title: string
+  scheduled: IsoDate | null
+  deadline: IsoDate | null
+  recurrence: Recurrence | null
+  priority: Priority
+}
+
+const EMPTY_DRAFT: Draft = { title: '', scheduled: null, deadline: null, recurrence: null, priority: 'none' }
+
 interface TaskComposerProps {
   defaultDate: IsoDate | null
   announce?: boolean
@@ -27,11 +37,9 @@ interface TaskComposerProps {
 export function TaskComposer({ defaultDate, announce = false, onDone }: TaskComposerProps) {
   const today = useToday()
   const create = useCreateTask()
-  const [title, setTitle] = useState('')
-  const [scheduled, setScheduled] = useState(defaultDate)
-  const [deadline, setDeadline] = useState<IsoDate | null>(null)
-  const [recurrence, setRecurrence] = useState<Recurrence | null>(null)
-  const [priority, setPriority] = useState<Priority>('none')
+  const [draft, setDraft] = useState<Draft>({ ...EMPTY_DRAFT, scheduled: defaultDate })
+  const { title, scheduled, deadline, recurrence, priority } = draft
+  const change = (changes: Partial<Draft>) => setDraft((current) => ({ ...current, ...changes }))
 
   function submit(keepOpen: boolean) {
     const trimmed = title.trim()
@@ -39,17 +47,14 @@ export function TaskComposer({ defaultDate, announce = false, onDone }: TaskComp
     create.mutate(
       { title: trimmed, scheduled_date: scheduled, deadline, recurrence, priority },
       {
-        onError: () => setTitle((current) => current || trimmed),
+        onError: () => setDraft((current) => (current.title ? current : draft)),
         onSuccess: () => {
           if (announce) toast(`Added to ${scheduled ? formatDay(scheduled, today) : 'Inbox'}`)
           if (!keepOpen) onDone()
         },
       },
     )
-    setTitle('')
-    setDeadline(null)
-    setRecurrence(null)
-    setPriority('none')
+    setDraft({ ...EMPTY_DRAFT, scheduled })
   }
 
   function onKeyDown(event: KeyboardEvent) {
@@ -72,7 +77,7 @@ export function TaskComposer({ defaultDate, announce = false, onDone }: TaskComp
         placeholder="What needs doing?"
         maxLength={300}
         value={title}
-        onChange={(event) => setTitle(event.target.value)}
+        onChange={(event) => change({ title: event.target.value })}
         onKeyDown={onKeyDown}
         className={cn('w-full bg-transparent outline-none placeholder:text-muted-foreground', announce && 'text-lg')}
       />
@@ -80,16 +85,13 @@ export function TaskComposer({ defaultDate, announce = false, onDone }: TaskComp
         <DatePicker
           value={scheduled}
           clearLabel="Move to Inbox"
-          onChange={(date) => {
-            setScheduled(date)
-            if (!date) setRecurrence(null)
-          }}
+          onChange={(date) => change(date ? { scheduled: date } : { scheduled: null, recurrence: null })}
         >
           <Chip active={scheduled !== null} icon={<CalendarDays />}>
             {scheduled ? formatDay(scheduled, today) : 'Schedule'}
           </Chip>
         </DatePicker>
-        <DatePicker value={deadline} clearLabel="No deadline" onChange={setDeadline}>
+        <DatePicker value={deadline} clearLabel="No deadline" onChange={(date) => change({ deadline: date })}>
           <Chip active={deadline !== null} icon={<Flag />}>
             {deadline ? formatDue(deadline, today) : 'Deadline'}
           </Chip>
@@ -97,10 +99,7 @@ export function TaskComposer({ defaultDate, announce = false, onDone }: TaskComp
         <RecurrencePicker
           value={recurrence}
           date={scheduled}
-          onChange={(rule) => {
-            setRecurrence(rule)
-            if (rule && !scheduled) setScheduled(today)
-          }}
+          onChange={(rule) => change({ recurrence: rule, scheduled: rule && !scheduled ? today : scheduled })}
         >
           <Chip active={recurrence !== null} icon={<Repeat />}>
             {recurrence ? describeRecurrence(recurrence) : 'Repeat'}
@@ -114,7 +113,7 @@ export function TaskComposer({ defaultDate, announce = false, onDone }: TaskComp
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start">
             {PRIORITIES.map((entry) => (
-              <DropdownMenuItem key={entry.value} onSelect={() => setPriority(entry.value)}>
+              <DropdownMenuItem key={entry.value} onSelect={() => change({ priority: entry.value })}>
                 <PriorityMark priority={entry.value} />
                 {entry.label}
               </DropdownMenuItem>

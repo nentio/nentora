@@ -133,3 +133,24 @@ test('does not drag a task from inside its date picker', async ({ page, member }
   await page.mouse.up()
   await expect(row(page, 'Alpha')).toBeHidden()
 })
+
+test('restores every field when a task cannot be saved', async ({ page, member }) => {
+  expect(member).toBeTruthy()
+  await page.route('**/api/v1/tasks', (route) =>
+    route.request().method() === 'POST' ? route.abort() : route.continue(),
+  )
+  await page.getByRole('button', { name: 'Add a task' }).click()
+  await page.getByLabel('Task title').fill('File taxes')
+  await page.getByRole('button', { name: 'Deadline' }).click()
+  await page.getByRole('button', { name: 'Tomorrow', exact: true }).click()
+  await page.getByRole('button', { name: 'Repeat' }).click()
+  await page.getByRole('button', { name: 'Every day', exact: true }).click()
+  await page.getByRole('button', { name: 'Priority' }).click()
+  await page.getByRole('menuitem', { name: 'High' }).click()
+  await page.getByRole('button', { name: 'Add task' }).click()
+
+  await expect(page.getByLabel('Task title')).toHaveValue('File taxes')
+  await expect(page.getByRole('button', { name: 'Due tomorrow' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Every day' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'High' })).toBeVisible()
+})
