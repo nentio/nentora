@@ -14,6 +14,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { ApiError } from '@/lib/api/client'
 import { formatDay, formatTimestamp } from '@/lib/dates'
 import { useToday } from '@/lib/use-today'
 import {
@@ -40,7 +41,8 @@ export function TaskPanel({ id, onClose }: { id: number; onClose: () => void }) 
   const detail = useQuery({ ...taskQuery(id), enabled: open !== undefined && !listed })
   const remove = useDeleteTask()
   const [confirmingDelete, setConfirmingDelete] = useState(false)
-  const task = listed ?? detail.data
+  const missing = detail.error instanceof ApiError && detail.error.status === 404
+  const task = listed ?? (missing ? undefined : detail.data)
 
   return (
     <DetailPanel

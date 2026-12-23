@@ -218,3 +218,18 @@ test('restores the first of two quick entries when it cannot be saved', async ({
   await expect(row(page, 'Second')).toBeVisible()
   await expect(title).toHaveValue('First')
 })
+
+test('stops showing a completed task that was deleted from its row', async ({ page, member }) => {
+  expect(member).toBeTruthy()
+  await addWithKeyboard(page, 'Finished')
+  await page.getByRole('checkbox', { name: 'Complete Finished' }).click()
+  await page.getByRole('link', { name: 'Completed' }).click()
+  await row(page, 'Finished').click()
+  const panel = page.getByRole('complementary', { name: 'Task details' })
+  await expect(panel.getByLabel('Title', { exact: true })).toHaveValue('Finished')
+  await row(page, 'Finished').focus()
+  await page.keyboard.press('Delete')
+  await page.getByRole('button', { name: 'Delete task' }).last().click()
+  await expect(row(page, 'Finished')).toBeHidden()
+  await expect(panel.getByLabel('Title', { exact: true })).toBeHidden()
+})
