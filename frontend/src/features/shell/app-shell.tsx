@@ -21,7 +21,7 @@ type Overlay =
   | { kind: 'idea'; projectId?: number }
   | { kind: 'palette' }
   | { kind: 'shortcuts' }
-  | { kind: 'menu'; openedAt: string }
+  | { kind: 'menu' }
 
 export function AppShell() {
   const today = useToday()
@@ -31,10 +31,16 @@ export function AppShell() {
   const { projectId } = useParams({ strict: false })
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem(COLLAPSED_KEY) === 'true')
   const [overlay, setOverlay] = useState<Overlay | null>(null)
+  const [lastPathname, setLastPathname] = useState(pathname)
   const close = () => setOverlay(null)
   const capture = {
     captureTask: () => setOverlay({ kind: 'task' }),
     captureIdea: (id?: number) => setOverlay({ kind: 'idea', projectId: id ?? projectId }),
+  }
+
+  if (pathname !== lastPathname) {
+    setLastPathname(pathname)
+    if (overlay?.kind === 'menu') close()
   }
 
   function toggleSidebar() {
@@ -72,12 +78,15 @@ export function AppShell() {
           <main className="min-h-0 min-w-0 flex-1 overflow-y-auto bg-background" data-scroll>
             <Outlet />
           </main>
-          {!wide && <MobileBar onOpenMenu={() => setOverlay({ kind: 'menu', openedAt: pathname })} onCapture={capture.captureTask} />}
+          {!wide && <MobileBar onOpenMenu={() => setOverlay({ kind: 'menu' })} onCapture={capture.captureTask} />}
         </div>
-        {!wide && overlay?.kind === 'menu' && overlay.openedAt === pathname && (
+        {!wide && overlay?.kind === 'menu' && (
           <Dialog open onOpenChange={(open) => !open && close()}>
             <DialogContent
               showCloseButton={false}
+              onClick={(event) => {
+                if (event.target instanceof Element && event.target.closest('a')) close()
+              }}
               className="top-0 left-0 block h-dvh w-72 max-w-[85vw] translate-0 rounded-none border-y-0 border-l-0 p-0 data-[state=open]:slide-in-from-left data-[state=open]:zoom-in-100"
             >
               <DialogTitle className="sr-only">Menu</DialogTitle>

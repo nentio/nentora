@@ -38,4 +38,19 @@ test.describe('on a phone', () => {
     await expect(sheet).toBeHidden()
     expect(await page.evaluate('document.documentElement.scrollWidth - window.innerWidth')).toBe(0)
   })
+
+  test('keeps the menu closed after following one of its links', async ({ page, member }) => {
+    expect(member).toBeTruthy()
+    const menu = page.getByRole('dialog', { name: 'Menu' })
+    await page.getByRole('button', { name: 'Menu' }).tap()
+    await menu.getByRole('link', { name: /^Inbox/ }).tap()
+    await expect(page.getByRole('heading', { name: 'Inbox', level: 1 })).toBeVisible()
+    await page.goBack()
+    await expect(page.getByRole('heading', { name: 'Today', level: 1 })).toBeVisible()
+    await expect(menu).toBeHidden()
+
+    await page.getByRole('button', { name: 'Menu' }).tap()
+    await menu.getByRole('link', { name: /^Today/ }).tap()
+    await expect(menu).toBeHidden()
+  })
 })
