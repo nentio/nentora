@@ -102,3 +102,19 @@ test('sends unscheduled tasks to the inbox and asks before deleting', async ({ p
   await page.getByRole('button', { name: 'Delete task' }).click()
   await expect(page.getByText('Your inbox is empty')).toBeVisible()
 })
+
+test('opens Today with its shortcut while a task has focus', async ({ page, member }) => {
+  expect(member).toBeTruthy()
+  await page.getByRole('link', { name: /^Inbox/ }).click()
+  await addWithKeyboard(page, 'Someday')
+  await row(page, 'Someday').focus()
+  await page.keyboard.press('g')
+  await page.keyboard.press('t')
+  await expect(page.getByRole('heading', { name: 'Today', level: 1 })).toBeVisible()
+  await expect(page.getByText('Someday')).toHaveCount(0)
+
+  await page.getByRole('link', { name: /^Inbox/ }).click()
+  await row(page, 'Someday').focus()
+  await page.keyboard.press('t')
+  await expect(page.getByText('Your inbox is empty')).toBeVisible()
+})

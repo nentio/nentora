@@ -2,6 +2,12 @@ import { useEffect, useEffectEvent } from 'react'
 
 const SEQUENCE_TIMEOUT_MS = 900
 
+let prefix = ''
+
+export function isSequencePending() {
+  return prefix !== ''
+}
+
 export function isTyping(target: EventTarget | null) {
   return (
     target instanceof HTMLElement &&
@@ -24,7 +30,6 @@ export function useShortcuts(bindings: Record<string, () => void>) {
   })
 
   useEffect(() => {
-    let prefix = ''
     let timer = 0
 
     function onKeyDown(event: KeyboardEvent) {
@@ -50,6 +55,7 @@ export function useShortcuts(bindings: Record<string, () => void>) {
 
     window.addEventListener('keydown', onKeyDown)
     return () => {
+      prefix = ''
       clearTimeout(timer)
       window.removeEventListener('keydown', onKeyDown)
     }

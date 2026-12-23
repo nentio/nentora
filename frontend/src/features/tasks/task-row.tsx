@@ -31,7 +31,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { addDays, formatDay, formatDue, type IsoDate } from '@/lib/dates'
-import { isTyping } from '@/lib/shortcuts'
+import { isSequencePending, isTyping } from '@/lib/shortcuts'
 import { useToday } from '@/lib/use-today'
 import {
   useCompleteTask,
@@ -96,7 +96,7 @@ export function TaskRow({ task, selected, hideDate = false, onOpen, onMove }: Ta
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (event.target !== event.currentTarget || isTyping(event.target)) return
-    if (event.metaKey || event.ctrlKey) return
+    if (event.metaKey || event.ctrlKey || isSequencePending()) return
     const row = event.currentTarget
     const isDown = event.key === 'ArrowDown' || event.key === 'j'
     const isUp = event.key === 'ArrowUp' || event.key === 'k'
