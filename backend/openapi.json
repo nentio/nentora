@@ -1197,8 +1197,7 @@
             "in": "query",
             "required": false,
             "schema": {
-              "type": "string",
-              "format": "date-time"
+              "$ref": "#/components/schemas/Timestamp"
             }
           },
           {
@@ -1491,15 +1490,17 @@
         ],
         "properties": {
           "created_at": {
-            "type": "string",
-            "format": "date-time"
+            "$ref": "#/components/schemas/Timestamp"
           },
           "disabled_at": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "date-time"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Timestamp"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "display_name": {
             "type": "string"
@@ -1792,8 +1793,7 @@
         ],
         "properties": {
           "created_at": {
-            "type": "string",
-            "format": "date-time"
+            "$ref": "#/components/schemas/Timestamp"
           },
           "creator_name": {
             "type": "string"
@@ -1823,8 +1823,7 @@
             "type": "string"
           },
           "updated_at": {
-            "type": "string",
-            "format": "date-time"
+            "$ref": "#/components/schemas/Timestamp"
           }
         }
       },
@@ -1888,11 +1887,14 @@
         ],
         "properties": {
           "completed_at": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "date-time"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Timestamp"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "description": {
             "type": "string"
@@ -2078,15 +2080,17 @@
         ],
         "properties": {
           "archived_at": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "date-time"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Timestamp"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "created_at": {
-            "type": "string",
-            "format": "date-time"
+            "$ref": "#/components/schemas/Timestamp"
           },
           "description": {
             "type": "string"
@@ -2125,8 +2129,7 @@
             "format": "date"
           },
           "updated_at": {
-            "type": "string",
-            "format": "date-time"
+            "$ref": "#/components/schemas/Timestamp"
           }
         }
       },
@@ -2300,8 +2303,7 @@
         ],
         "properties": {
           "created_at": {
-            "type": "string",
-            "format": "date-time"
+            "$ref": "#/components/schemas/Timestamp"
           },
           "current": {
             "type": "boolean"
@@ -2311,8 +2313,7 @@
             "format": "int64"
           },
           "last_seen_at": {
-            "type": "string",
-            "format": "date-time"
+            "$ref": "#/components/schemas/Timestamp"
           },
           "user_agent": {
             "type": "string"
@@ -2328,11 +2329,14 @@
         ],
         "properties": {
           "completed_at": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "date-time"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Timestamp"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "id": {
             "type": "integer",
@@ -2360,15 +2364,17 @@
         ],
         "properties": {
           "completed_at": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "date-time"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Timestamp"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "created_at": {
-            "type": "string",
-            "format": "date-time"
+            "$ref": "#/components/schemas/Timestamp"
           },
           "deadline": {
             "type": [
@@ -2414,8 +2420,7 @@
             "type": "string"
           },
           "updated_at": {
-            "type": "string",
-            "format": "date-time"
+            "$ref": "#/components/schemas/Timestamp"
           }
         }
       },
@@ -2437,6 +2442,10 @@
           "light",
           "dark"
         ]
+      },
+      "Timestamp": {
+        "type": "string",
+        "format": "date-time"
       },
       "UpdateAccount": {
         "type": "object",

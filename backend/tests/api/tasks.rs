@@ -1,15 +1,15 @@
 use axum::http::StatusCode;
-use chrono::{Days, NaiveDate, Utc};
 use serde_json::{Value, json};
+use time::{Date, Duration, OffsetDateTime};
 
 use crate::support::{Client, TestApp, titles};
 
-fn today() -> NaiveDate {
-    Utc::now().date_naive()
+fn today() -> Date {
+    OffsetDateTime::now_utc().date()
 }
 
-fn in_days(days: u64) -> NaiveDate {
-    today() + Days::new(days)
+fn in_days(days: i64) -> Date {
+    today() + Duration::days(days)
 }
 
 async fn create(client: &Client<'_>, payload: Value) -> i64 {
@@ -178,8 +178,8 @@ async fn completing_a_recurring_task_schedules_the_next_one() {
     let id = create(
         &client,
         json!({
-            "title": "Water plants", "priority": "high", "scheduled_date": today() - Days::new(3),
-            "deadline": today() - Days::new(2), "recurrence": daily
+            "title": "Water plants", "priority": "high", "scheduled_date": today() - Duration::days(3),
+            "deadline": today() - Duration::days(2), "recurrence": daily
         }),
     )
     .await;

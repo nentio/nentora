@@ -1,5 +1,5 @@
-use chrono::{Datelike, Days, Months, NaiveDate};
 use serde::{Deserialize, Serialize};
+use time::{Date, Duration, Month};
 use utoipa::ToSchema;
 
 use crate::error::{ApiError, ApiResult};
@@ -42,16 +42,14 @@ impl Recurrence {
             Self::Monthly { day, .. } if !(1..=31).contains(&day) => {
                 invalid("Choose a day of the month between 1 and 31.")
             }
-            Self::Yearly { month, day, .. }
-                if NaiveDate::from_ymd_opt(2000, month, day).is_none() =>
-            {
+            Self::Yearly { month, day, .. } if calendar_date(2000, month, day).is_none() => {
                 invalid("Choose a valid day of the year.")
             }
             valid => Ok(valid),
         }
     }
 
-    pub fn next_after(&self, occurrence: NaiveDate, today: NaiveDate) -> Option<NaiveDate> {
+    pub fn next_after(&self, occurrence: Date, today: Date) -> Option<Date> {
         let mut next = self.following(occurrence)?;
         while next <= today {
             next = self.following(next)?;
@@ -59,28 +57,32 @@ impl Recurrence {
         Some(next)
     }
 
-    fn following(&self, date: NaiveDate) -> Option<NaiveDate> {
+    fn following(&self, date: Date) -> Option<Date> {
         match self {
-            Self::Daily { interval } => date.checked_add_days(Days::new((*interval).into())),
+            Self::Daily { interval } => date.checked_add(Duration::days((*interval).into())),
             Self::Weekly { interval, weekdays } => {
                 let weekday = date.weekday().number_from_monday();
-                let monday = date.checked_sub_days(Days::new((weekday - 1).into()))?;
-                let later = weekdays.iter().find(|day| u32::from(**day) > weekday);
+                let later = weekdays.iter().find(|day| **day > weekday);
                 let (weeks, target) = match later {
                     Some(day) => (0, *day),
                     None => (*interval, *weekdays.first()?),
                 };
-                monday.checked_add_days(Days::new(u64::from(weeks) * 7 + u64::from(target) - 1))
+                date.checked_add(Duration::days(
+                    i64::from(weeks) * 7 + i64::from(target) - i64::from(weekday),
+                ))
             }
             Self::Monthly { interval, day } => {
-                let this_month = clamped(date.year(), date.month(), *day)?;
+                let month = u32::from(u8::from(date.month()));
+                let this_month = clamped(date.year(), month, *day)?;
                 if this_month > date {
                     return Some(this_month);
                 }
-                let later = date
-                    .with_day(1)?
-                    .checked_add_months(Months::new(*interval))?;
-                clamped(later.year(), later.month(), *day)
+                let months = month - 1 + interval;
+                clamped(
+                    date.year() + (months / 12).cast_signed(),
+                    months % 12 + 1,
+                    *day,
+                )
             }
             Self::Yearly {
                 interval,
@@ -97,17 +99,27 @@ impl Recurrence {
     }
 }
 
-fn clamped(year: i32, month: u32, day: u32) -> Option<NaiveDate> {
-    let first = NaiveDate::from_ymd_opt(year, month, 1)?;
-    first.with_day(day.min(first.num_days_in_month().into()))
+fn clamped(year: i32, month: u32, day: u32) -> Option<Date> {
+    let last_day = month_from_number(month)?.length(year);
+    calendar_date(year, month, day.min(last_day.into()))
+}
+
+fn calendar_date(year: i32, month: u32, day: u32) -> Option<Date> {
+    Date::from_calendar_date(year, month_from_number(month)?, u8::try_from(day).ok()?).ok()
+}
+
+fn month_from_number(number: u32) -> Option<Month> {
+    Month::try_from(u8::try_from(number).ok()?).ok()
 }
 
 #[cfg(test)]
 mod tests {
+    use time::format_description::well_known::Iso8601;
+
     use super::*;
 
-    fn date(value: &str) -> NaiveDate {
-        value.parse().unwrap()
+    fn date(value: &str) -> Date {
+        Date::parse(value, &Iso8601::DATE).unwrap()
     }
 
     fn next(rule: &Recurrence, occurrence: &str, today: &str) -> String {

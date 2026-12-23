@@ -1,5 +1,5 @@
-use chrono::{DateTime, NaiveDate, Utc};
 use sqlx::{FromRow, SqliteConnection, SqlitePool, types::Json};
+use time::Date;
 
 use super::{
     model::{CreateMilestone, MoveMilestone, Project, UpdateMilestone},
@@ -8,6 +8,7 @@ use super::{
 use crate::{
     db,
     error::{ApiError, ApiResult},
+    timestamp::Timestamp,
     validate,
 };
 
@@ -16,8 +17,8 @@ struct MilestoneRow {
     project_id: i64,
     name: String,
     description: String,
-    target_date: Option<NaiveDate>,
-    completed_at: Option<DateTime<Utc>>,
+    target_date: Option<Date>,
+    completed_at: Option<Timestamp>,
 }
 
 async fn load(connection: &mut SqliteConnection, id: i64) -> ApiResult<MilestoneRow> {
@@ -52,7 +53,7 @@ pub async fn create(
     .bind(name)
     .bind(description)
     .bind(target_date)
-    .bind(Utc::now())
+    .bind(Timestamp::now())
     .execute(&mut *transaction)
     .await?;
     let project = load_one(&mut transaction, project_id).await?;
@@ -63,7 +64,7 @@ pub async fn create(
 pub async fn update(pool: &SqlitePool, id: i64, changes: UpdateMilestone) -> ApiResult<Project> {
     let mut transaction = db::begin_write(pool).await?;
     let current = load(&mut transaction, id).await?;
-    let now = Utc::now();
+    let now = Timestamp::now();
     let name = changes.name.unwrap_or(current.name);
     let description = changes.description.unwrap_or(current.description);
     let target_date = changes.target_date.unwrap_or(current.target_date);

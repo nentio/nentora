@@ -1,4 +1,4 @@
-use chrono::{Datelike, NaiveDate};
+use time::Date;
 
 use crate::error::{ApiError, ApiResult};
 
@@ -24,7 +24,7 @@ pub fn optional_text(field: &'static str, value: &str, max: usize) -> ApiResult<
     Ok(value.trim_end().to_owned())
 }
 
-pub fn date(field: &'static str, value: Option<NaiveDate>) -> ApiResult<Option<NaiveDate>> {
+pub fn date(field: &'static str, value: Option<Date>) -> ApiResult<Option<Date>> {
     match value {
         Some(date) if !(1970..=2200).contains(&date.year()) => Err(ApiError::validation(
             field,

@@ -1,4 +1,3 @@
-use chrono::Utc;
 use sqlx::{SqliteConnection, SqlitePool, types::Json};
 
 use super::{
@@ -8,6 +7,7 @@ use super::{
 use crate::{
     db,
     error::{ApiError, ApiResult},
+    timestamp::Timestamp,
     validate,
 };
 
@@ -86,7 +86,7 @@ pub async fn create(
     .bind(description)
     .bind(request.status)
     .bind(creator_id)
-    .bind(Utc::now())
+    .bind(Timestamp::now())
     .execute(&mut *transaction)
     .await?;
     let item = load(&mut transaction, result.last_insert_rowid()).await?;
@@ -109,7 +109,7 @@ pub async fn update(pool: &SqlitePool, id: i64, changes: UpdateItem) -> ApiResul
     .bind(validate::optional_text("description", &description, validate::DESCRIPTION_LENGTH)?)
     .bind(changes.status.unwrap_or(current.status))
     .bind(milestone_id)
-    .bind(Utc::now())
+    .bind(Timestamp::now())
     .bind(id)
     .execute(&mut *transaction)
     .await?;
@@ -140,7 +140,7 @@ pub async fn reorder(pool: &SqlitePool, id: i64, request: MoveItem) -> ApiResult
         )
         .bind(request.status.unwrap_or(current.status))
         .bind(milestone_id)
-        .bind(Utc::now())
+        .bind(Timestamp::now())
         .bind(id)
         .execute(&mut *transaction)
         .await?;

@@ -1,24 +1,24 @@
 use axum_extra::extract::cookie::{Cookie, CookieJar, SameSite};
-use chrono::{DateTime, TimeDelta, Utc};
 use rand::{TryRng, rngs::SysRng};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 use sqlx::{FromRow, SqliteExecutor, SqlitePool};
+use time::{Duration, OffsetDateTime};
 use utoipa::ToSchema;
 
-use crate::{config::Config, error::ApiResult, users::Role};
+use crate::{config::Config, error::ApiResult, timestamp::Timestamp, users::Role};
 
-const ABSOLUTE_LIFETIME: TimeDelta = TimeDelta::days(30);
-const IDLE_LIFETIME: TimeDelta = TimeDelta::days(7);
-const TOUCH_INTERVAL: TimeDelta = TimeDelta::minutes(5);
+const ABSOLUTE_LIFETIME: Duration = Duration::days(30);
+const IDLE_LIFETIME: Duration = Duration::days(7);
+const TOUCH_INTERVAL: Duration = Duration::minutes(5);
 const USER_AGENT_LENGTH: usize = 300;
 
 #[derive(Serialize, ToSchema)]
 pub struct Session {
     pub id: i64,
     pub user_agent: String,
-    pub created_at: DateTime<Utc>,
-    pub last_seen_at: DateTime<Utc>,
+    pub created_at: Timestamp,
+    pub last_seen_at: Timestamp,
     pub current: bool,
 }
 
@@ -29,7 +29,7 @@ pub struct ActiveSession {
     pub username: String,
     pub role: Role,
     pub must_change_password: bool,
-    last_seen_at: DateTime<Utc>,
+    last_seen_at: Timestamp,
 }
 
 pub fn cookie_name(config: &Config) -> &'static str {
@@ -51,7 +51,7 @@ fn cookie(config: &Config, value: String) -> Cookie<'static> {
 
 pub fn add_cookie(jar: CookieJar, config: &Config, token: String) -> CookieJar {
     let mut cookie = cookie(config, token);
-    cookie.set_max_age(time::Duration::days(ABSOLUTE_LIFETIME.num_days()));
+    cookie.set_max_age(ABSOLUTE_LIFETIME);
     jar.add(cookie)
 }
 
@@ -72,10 +72,10 @@ pub async fn create(pool: &SqlitePool, user_id: i64, user_agent: &str) -> ApiRes
         .map_err(anyhow::Error::from)?;
     let token: String = bytes.iter().map(|byte| format!("{byte:02x}")).collect();
     let user_agent: String = user_agent.chars().take(USER_AGENT_LENGTH).collect();
-    let now = Utc::now();
+    let now = OffsetDateTime::now_utc();
     sqlx::query("DELETE FROM sessions WHERE expires_at <= ? OR last_seen_at <= ?")
-        .bind(now)
-        .bind(now - IDLE_LIFETIME)
+        .bind(Timestamp(now))
+        .bind(Timestamp(now - IDLE_LIFETIME))
         .execute(pool)
         .await?;
     sqlx::query(
@@ -85,16 +85,16 @@ pub async fn create(pool: &SqlitePool, user_id: i64, user_agent: &str) -> ApiRes
     .bind(hash_token(&token))
     .bind(user_id)
     .bind(user_agent)
-    .bind(now)
-    .bind(now)
-    .bind(now + ABSOLUTE_LIFETIME)
+    .bind(Timestamp(now))
+    .bind(Timestamp(now))
+    .bind(Timestamp(now + ABSOLUTE_LIFETIME))
     .execute(pool)
     .await?;
     Ok(token)
 }
 
 pub async fn find_active(pool: &SqlitePool, token: &str) -> ApiResult<Option<ActiveSession>> {
-    let now = Utc::now();
+    let now = OffsetDateTime::now_utc();
     let session: Option<ActiveSession> = sqlx::query_as(
         "SELECT sessions.id AS session_id, users.id AS user_id, users.username, users.role,
                 users.must_change_password, sessions.last_seen_at
@@ -103,15 +103,15 @@ pub async fn find_active(pool: &SqlitePool, token: &str) -> ApiResult<Option<Act
            AND users.disabled_at IS NULL",
     )
     .bind(hash_token(token))
-    .bind(now)
-    .bind(now - IDLE_LIFETIME)
+    .bind(Timestamp(now))
+    .bind(Timestamp(now - IDLE_LIFETIME))
     .fetch_optional(pool)
     .await?;
     if let Some(session) = &session
-        && now - session.last_seen_at > TOUCH_INTERVAL
+        && now - session.last_seen_at.0 > TOUCH_INTERVAL
     {
         sqlx::query("UPDATE sessions SET last_seen_at = ? WHERE id = ?")
-            .bind(now)
+            .bind(Timestamp(now))
             .bind(session.session_id)
             .execute(pool)
             .await?;
@@ -124,17 +124,17 @@ pub async fn list(pool: &SqlitePool, user_id: i64, current_id: i64) -> ApiResult
     struct Row {
         id: i64,
         user_agent: String,
-        created_at: DateTime<Utc>,
-        last_seen_at: DateTime<Utc>,
+        created_at: Timestamp,
+        last_seen_at: Timestamp,
     }
-    let now = Utc::now();
+    let now = OffsetDateTime::now_utc();
     let rows: Vec<Row> = sqlx::query_as(
         "SELECT id, user_agent, created_at, last_seen_at FROM sessions
          WHERE user_id = ? AND expires_at > ? AND last_seen_at > ? ORDER BY last_seen_at DESC",
     )
     .bind(user_id)
-    .bind(now)
-    .bind(now - IDLE_LIFETIME)
+    .bind(Timestamp(now))
+    .bind(Timestamp(now - IDLE_LIFETIME))
     .fetch_all(pool)
     .await?;
     Ok(rows

@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
-use chrono::{DateTime, NaiveDate, TimeDelta, Utc};
 use sqlx::{FromRow, SqliteConnection, SqlitePool, types::Json};
+use time::{Date, Duration};
 
 use super::{
     model::{
@@ -12,6 +12,7 @@ use super::{
 use crate::{
     db,
     error::{ApiError, ApiResult},
+    timestamp::Timestamp,
     validate,
 };
 
@@ -24,14 +25,14 @@ struct TaskRow {
     title: String,
     description: String,
     priority: Priority,
-    scheduled_date: Option<NaiveDate>,
-    deadline: Option<NaiveDate>,
+    scheduled_date: Option<Date>,
+    deadline: Option<Date>,
     recurrence: Option<Json<Recurrence>>,
-    occurrence_date: Option<NaiveDate>,
+    occurrence_date: Option<Date>,
     next_occurrence_id: Option<i64>,
-    completed_at: Option<DateTime<Utc>>,
-    created_at: DateTime<Utc>,
-    updated_at: DateTime<Utc>,
+    completed_at: Option<Timestamp>,
+    created_at: Timestamp,
+    updated_at: Timestamp,
 }
 
 impl TaskRow {
@@ -57,7 +58,7 @@ struct SubtaskRow {
     id: i64,
     parent_id: i64,
     title: String,
-    completed_at: Option<DateTime<Utc>>,
+    completed_at: Option<Timestamp>,
 }
 
 fn assemble(tasks: Vec<TaskRow>, subtasks: Vec<SubtaskRow>) -> Vec<Task> {
@@ -195,8 +196,8 @@ struct NewTask {
     title: String,
     description: String,
     priority: Priority,
-    scheduled_date: Option<NaiveDate>,
-    deadline: Option<NaiveDate>,
+    scheduled_date: Option<Date>,
+    deadline: Option<Date>,
     recurrence: Option<Json<Recurrence>>,
 }
 
@@ -204,7 +205,7 @@ async fn insert(
     connection: &mut SqliteConnection,
     owner_id: i64,
     task: NewTask,
-    now: DateTime<Utc>,
+    now: Timestamp,
 ) -> ApiResult<i64> {
     let occurrence_date = task.recurrence.as_ref().and(task.scheduled_date);
     let result = sqlx::query(
@@ -232,7 +233,7 @@ async fn insert(
 
 fn check_recurrence(
     recurrence: Option<Recurrence>,
-    scheduled_date: Option<NaiveDate>,
+    scheduled_date: Option<Date>,
 ) -> ApiResult<Option<Recurrence>> {
     if recurrence.is_some() && scheduled_date.is_none() {
         return Err(ApiError::validation(
@@ -273,7 +274,7 @@ pub async fn create(pool: &SqlitePool, owner_id: i64, request: CreateTask) -> Ap
         }
         touch(&mut transaction, parent_id).await?;
     }
-    let id = insert(&mut transaction, owner_id, task, Utc::now()).await?;
+    let id = insert(&mut transaction, owner_id, task, Timestamp::now()).await?;
     let task = view(&mut transaction, owner_id, id).await?;
     transaction.commit().await?;
     Ok(task)
@@ -281,7 +282,7 @@ pub async fn create(pool: &SqlitePool, owner_id: i64, request: CreateTask) -> Ap
 
 async fn touch(connection: &mut SqliteConnection, id: i64) -> ApiResult<()> {
     sqlx::query("UPDATE personal_tasks SET updated_at = ? WHERE id = ?")
-        .bind(Utc::now())
+        .bind(Timestamp::now())
         .bind(id)
         .execute(connection)
         .await?;
@@ -349,7 +350,7 @@ pub async fn update(
     .bind(deadline)
     .bind(recurrence.map(Json))
     .bind(occurrence_date)
-    .bind(Utc::now())
+    .bind(Timestamp::now())
     .bind(id)
     .bind(owner_id)
     .execute(&mut *transaction)
@@ -374,14 +375,9 @@ pub async fn delete(pool: &SqlitePool, owner_id: i64, id: i64) -> ApiResult<()> 
     Ok(())
 }
 
-pub async fn complete(
-    pool: &SqlitePool,
-    owner_id: i64,
-    id: i64,
-    today: NaiveDate,
-) -> ApiResult<Task> {
-    let now = Utc::now();
-    if (today - now.date_naive()).abs() > TimeDelta::days(1) {
+pub async fn complete(pool: &SqlitePool, owner_id: i64, id: i64, today: Date) -> ApiResult<Task> {
+    let now = Timestamp::now();
+    if (today - now.0.date()).abs() > Duration::days(1) {
         return Err(ApiError::validation(
             "today",
             "The date on this device looks wrong.",
@@ -413,8 +409,8 @@ async fn create_next_occurrence(
     connection: &mut SqliteConnection,
     owner_id: i64,
     task: &TaskRow,
-    today: NaiveDate,
-    now: DateTime<Utc>,
+    today: Date,
+    now: Timestamp,
 ) -> ApiResult<()> {
     let (Some(Json(rule)), Some(occurrence)) = (&task.recurrence, task.occurrence_date) else {
         return Ok(());
@@ -430,7 +426,7 @@ async fn create_next_occurrence(
         scheduled_date: Some(next_date),
         deadline: task
             .deadline
-            .and_then(|deadline| next_date.checked_add_signed(deadline - occurrence)),
+            .and_then(|deadline| next_date.checked_add(deadline - occurrence)),
         recurrence: Some(Json(rule.clone())),
     };
     let next_id = insert(connection, owner_id, next, now).await?;
@@ -479,7 +475,7 @@ pub async fn reopen(pool: &SqlitePool, owner_id: i64, id: i64) -> ApiResult<Task
             "UPDATE personal_tasks SET completed_at = NULL, updated_at = ?1
              WHERE (id = ?2 OR (parent_id = ?2 AND completed_at = ?3)) AND owner_id = ?4",
         )
-        .bind(Utc::now())
+        .bind(Timestamp::now())
         .bind(id)
         .bind(completed_at)
         .bind(owner_id)
@@ -536,7 +532,7 @@ pub async fn move_task(
         check_recurrence(recurrence, scheduled_date)?;
         sqlx::query("UPDATE personal_tasks SET scheduled_date = ?, updated_at = ? WHERE id = ?")
             .bind(validate::date("scheduled_date", scheduled_date)?)
-            .bind(Utc::now())
+            .bind(Timestamp::now())
             .bind(id)
             .execute(&mut *transaction)
             .await?;

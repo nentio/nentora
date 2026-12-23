@@ -1,9 +1,9 @@
-use chrono::{DateTime, NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
+use time::Date;
 use utoipa::{IntoParams, ToSchema};
 
 use super::recurrence::Recurrence;
-use crate::extract::nullable;
+use crate::{extract::nullable, timestamp::Timestamp};
 
 #[derive(
     Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize, ToSchema, sqlx::Type,
@@ -25,15 +25,15 @@ pub struct Task {
     pub description: String,
     pub priority: Priority,
     #[schema(required)]
-    pub scheduled_date: Option<NaiveDate>,
+    pub scheduled_date: Option<Date>,
     #[schema(required)]
-    pub deadline: Option<NaiveDate>,
+    pub deadline: Option<Date>,
     #[schema(required)]
     pub recurrence: Option<Recurrence>,
     #[schema(required)]
-    pub completed_at: Option<DateTime<Utc>>,
-    pub created_at: DateTime<Utc>,
-    pub updated_at: DateTime<Utc>,
+    pub completed_at: Option<Timestamp>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
     pub subtasks: Vec<Subtask>,
 }
 
@@ -42,7 +42,7 @@ pub struct Subtask {
     pub id: i64,
     pub title: String,
     #[schema(required)]
-    pub completed_at: Option<DateTime<Utc>>,
+    pub completed_at: Option<Timestamp>,
 }
 
 #[derive(Deserialize, ToSchema)]
@@ -54,8 +54,8 @@ pub struct CreateTask {
     #[serde(default)]
     pub priority: Priority,
     pub parent_id: Option<i64>,
-    pub scheduled_date: Option<NaiveDate>,
-    pub deadline: Option<NaiveDate>,
+    pub scheduled_date: Option<Date>,
+    pub deadline: Option<Date>,
     pub recurrence: Option<Recurrence>,
 }
 
@@ -66,9 +66,9 @@ pub struct UpdateTask {
     pub description: Option<String>,
     pub priority: Option<Priority>,
     #[serde(default, deserialize_with = "nullable")]
-    pub scheduled_date: Option<Option<NaiveDate>>,
+    pub scheduled_date: Option<Option<Date>>,
     #[serde(default, deserialize_with = "nullable")]
-    pub deadline: Option<Option<NaiveDate>>,
+    pub deadline: Option<Option<Date>>,
     #[serde(default, deserialize_with = "nullable")]
     pub recurrence: Option<Option<Recurrence>>,
 }
@@ -76,7 +76,7 @@ pub struct UpdateTask {
 #[derive(Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
 pub struct CompleteTask {
-    pub today: NaiveDate,
+    pub today: Date,
 }
 
 #[derive(Deserialize, ToSchema)]
@@ -84,14 +84,14 @@ pub struct CompleteTask {
 pub struct MoveTask {
     pub after_id: Option<i64>,
     #[serde(default, deserialize_with = "nullable")]
-    pub scheduled_date: Option<Option<NaiveDate>>,
+    pub scheduled_date: Option<Option<Date>>,
 }
 
 #[derive(Deserialize, IntoParams)]
 #[serde(deny_unknown_fields)]
 #[into_params(parameter_in = Query)]
 pub struct CompletedQuery {
-    pub since: Option<DateTime<Utc>>,
+    pub since: Option<Timestamp>,
     pub before_id: Option<i64>,
 }
 

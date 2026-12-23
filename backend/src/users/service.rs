@@ -1,4 +1,3 @@
-use chrono::Utc;
 use sqlx::{SqliteExecutor, SqlitePool};
 
 use super::model::{Account, CreateAccount, Profile, Role, UpdateAccount, UpdateProfile};
@@ -10,6 +9,7 @@ use crate::{
     },
     db,
     error::{ApiError, ApiResult},
+    timestamp::Timestamp,
     validate,
 };
 
@@ -41,7 +41,7 @@ pub async fn update_profile(
     .bind(display_name)
     .bind(changes.theme)
     .bind(changes.week_start)
-    .bind(Utc::now())
+    .bind(Timestamp::now())
     .bind(id)
     .execute(pool)
     .await?;
@@ -78,7 +78,7 @@ struct NewUser<'a> {
 }
 
 async fn insert(pool: &SqlitePool, user: NewUser<'_>) -> ApiResult<i64> {
-    let now = Utc::now();
+    let now = Timestamp::now();
     let result = sqlx::query(
         "INSERT INTO users (username, display_name, role, password_hash, must_change_password, created_at, updated_at)
          VALUES (?, ?, ?, ?, ?, ?, ?)",
@@ -179,7 +179,7 @@ pub async fn update_account(
     let mut transaction = db::begin_write(pool).await?;
     let current = account(&mut *transaction, id).await?;
     let role = changes.role.unwrap_or(current.role);
-    let now = Utc::now();
+    let now = Timestamp::now();
     let disabled_at = match changes.disabled {
         Some(true) => current.disabled_at.or(Some(now)),
         Some(false) => None,
@@ -213,7 +213,7 @@ pub async fn reset_password(state: &AppState, id: i64) -> ApiResult<String> {
         "UPDATE users SET password_hash = ?, must_change_password = 1, updated_at = ? WHERE id = ?",
     )
     .bind(password_hash)
-    .bind(Utc::now())
+    .bind(Timestamp::now())
     .bind(id)
     .execute(&mut *transaction)
     .await?;

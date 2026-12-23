@@ -473,10 +473,8 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         Account: {
-            /** Format: date-time */
-            created_at: string;
-            /** Format: date-time */
-            disabled_at: string | null;
+            created_at: components["schemas"]["Timestamp"];
+            disabled_at: components["schemas"]["Timestamp"] | null;
             display_name: string;
             /** Format: int64 */
             id: number;
@@ -552,8 +550,7 @@ export interface components {
             message: string;
         };
         Item: {
-            /** Format: date-time */
-            created_at: string;
+            created_at: components["schemas"]["Timestamp"];
             creator_name: string;
             description: string;
             /** Format: int64 */
@@ -564,8 +561,7 @@ export interface components {
             project_id: number;
             status: components["schemas"]["ItemStatus"];
             title: string;
-            /** Format: date-time */
-            updated_at: string;
+            updated_at: components["schemas"]["Timestamp"];
         };
         /** @enum {string} */
         ItemStatus: "idea" | "planned" | "in_progress" | "completed" | "discarded";
@@ -579,8 +575,7 @@ export interface components {
             secret: string;
         };
         Milestone: {
-            /** Format: date-time */
-            completed_at: string | null;
+            completed_at: components["schemas"]["Timestamp"] | null;
             description: string;
             /** Format: int64 */
             id: number;
@@ -631,10 +626,8 @@ export interface components {
             completed: number;
         };
         Project: {
-            /** Format: date-time */
-            archived_at: string | null;
-            /** Format: date-time */
-            created_at: string;
+            archived_at: components["schemas"]["Timestamp"] | null;
+            created_at: components["schemas"]["Timestamp"];
             description: string;
             /** Format: int64 */
             id: number;
@@ -646,8 +639,7 @@ export interface components {
             status: components["schemas"]["ProjectStatus"];
             /** Format: date */
             target_date: string | null;
-            /** Format: date-time */
-            updated_at: string;
+            updated_at: components["schemas"]["Timestamp"];
         };
         ProjectPlan: {
             items: components["schemas"]["Item"][];
@@ -689,27 +681,22 @@ export interface components {
         /** @enum {string} */
         Role: "admin" | "member";
         Session: {
-            /** Format: date-time */
-            created_at: string;
+            created_at: components["schemas"]["Timestamp"];
             current: boolean;
             /** Format: int64 */
             id: number;
-            /** Format: date-time */
-            last_seen_at: string;
+            last_seen_at: components["schemas"]["Timestamp"];
             user_agent: string;
         };
         Subtask: {
-            /** Format: date-time */
-            completed_at: string | null;
+            completed_at: components["schemas"]["Timestamp"] | null;
             /** Format: int64 */
             id: number;
             title: string;
         };
         Task: {
-            /** Format: date-time */
-            completed_at: string | null;
-            /** Format: date-time */
-            created_at: string;
+            completed_at: components["schemas"]["Timestamp"] | null;
+            created_at: components["schemas"]["Timestamp"];
             /** Format: date */
             deadline: string | null;
             description: string;
@@ -721,14 +708,15 @@ export interface components {
             scheduled_date: string | null;
             subtasks: components["schemas"]["Subtask"][];
             title: string;
-            /** Format: date-time */
-            updated_at: string;
+            updated_at: components["schemas"]["Timestamp"];
         };
         TemporaryPassword: {
             temporary_password: string;
         };
         /** @enum {string} */
         Theme: "system" | "light" | "dark";
+        /** Format: date-time */
+        Timestamp: string;
         UpdateAccount: {
             disabled?: boolean | null;
             role?: components["schemas"]["Role"] | null;
@@ -1827,7 +1815,7 @@ export interface operations {
     list_completed_tasks: {
         parameters: {
             query?: {
-                since?: string;
+                since?: components["schemas"]["Timestamp"];
                 before_id?: number;
             };
             header?: never;

@@ -1,8 +1,8 @@
-use chrono::{DateTime, NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
+use time::Date;
 use utoipa::ToSchema;
 
-use crate::extract::nullable;
+use crate::{extract::nullable, timestamp::Timestamp};
 
 #[derive(Clone, Copy, Debug, Deserialize, Serialize, ToSchema, sqlx::Type)]
 #[serde(rename_all = "snake_case")]
@@ -39,13 +39,13 @@ pub struct Project {
     pub description: String,
     pub status: ProjectStatus,
     #[schema(required)]
-    pub start_date: Option<NaiveDate>,
+    pub start_date: Option<Date>,
     #[schema(required)]
-    pub target_date: Option<NaiveDate>,
+    pub target_date: Option<Date>,
     #[schema(required)]
-    pub archived_at: Option<DateTime<Utc>>,
-    pub created_at: DateTime<Utc>,
-    pub updated_at: DateTime<Utc>,
+    pub archived_at: Option<Timestamp>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
     pub progress: Progress,
     pub milestones: Vec<Milestone>,
 }
@@ -57,9 +57,9 @@ pub struct Milestone {
     pub name: String,
     pub description: String,
     #[schema(required)]
-    pub target_date: Option<NaiveDate>,
+    pub target_date: Option<Date>,
     #[schema(required)]
-    pub completed_at: Option<DateTime<Utc>>,
+    pub completed_at: Option<Timestamp>,
     pub progress: Progress,
 }
 
@@ -73,8 +73,8 @@ pub struct Item {
     pub description: String,
     pub status: ItemStatus,
     pub creator_name: String,
-    pub created_at: DateTime<Utc>,
-    pub updated_at: DateTime<Utc>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
 }
 
 #[derive(Serialize, ToSchema)]
@@ -90,8 +90,8 @@ pub struct CreateProject {
     #[serde(default)]
     pub description: String,
     pub status: ProjectStatus,
-    pub start_date: Option<NaiveDate>,
-    pub target_date: Option<NaiveDate>,
+    pub start_date: Option<Date>,
+    pub target_date: Option<Date>,
 }
 
 #[derive(Deserialize, ToSchema)]
@@ -101,9 +101,9 @@ pub struct UpdateProject {
     pub description: Option<String>,
     pub status: Option<ProjectStatus>,
     #[serde(default, deserialize_with = "nullable")]
-    pub start_date: Option<Option<NaiveDate>>,
+    pub start_date: Option<Option<Date>>,
     #[serde(default, deserialize_with = "nullable")]
-    pub target_date: Option<Option<NaiveDate>>,
+    pub target_date: Option<Option<Date>>,
 }
 
 #[derive(Deserialize, ToSchema)]
@@ -112,7 +112,7 @@ pub struct CreateMilestone {
     pub name: String,
     #[serde(default)]
     pub description: String,
-    pub target_date: Option<NaiveDate>,
+    pub target_date: Option<Date>,
 }
 
 #[derive(Deserialize, ToSchema)]
@@ -121,7 +121,7 @@ pub struct UpdateMilestone {
     pub name: Option<String>,
     pub description: Option<String>,
     #[serde(default, deserialize_with = "nullable")]
-    pub target_date: Option<Option<NaiveDate>>,
+    pub target_date: Option<Option<Date>>,
     pub completed: Option<bool>,
 }
 

@@ -1,6 +1,5 @@
 use std::net::IpAddr;
 
-use chrono::Utc;
 use sqlx::FromRow;
 
 use super::{extract::CurrentUser, mfa, password, rate_limit::Key, session};
@@ -8,6 +7,7 @@ use crate::{
     api::AppState,
     db,
     error::{ApiError, ApiResult},
+    timestamp::Timestamp,
 };
 
 pub struct Credentials {
@@ -107,7 +107,7 @@ pub async fn change_password(
         "UPDATE users SET password_hash = ?, must_change_password = 0, updated_at = ? WHERE id = ?",
     )
     .bind(hash)
-    .bind(Utc::now())
+    .bind(Timestamp::now())
     .bind(user.id)
     .execute(&mut *transaction)
     .await?;

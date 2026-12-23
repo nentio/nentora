@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
-use chrono::{DateTime, NaiveDate, Utc};
 use sqlx::{FromRow, SqliteConnection, SqlitePool};
+use time::Date;
 
 use super::{
     items,
@@ -12,6 +12,7 @@ use super::{
 use crate::{
     db,
     error::{ApiError, ApiResult},
+    timestamp::Timestamp,
     validate,
 };
 
@@ -21,11 +22,11 @@ struct ProjectRow {
     name: String,
     description: String,
     status: ProjectStatus,
-    start_date: Option<NaiveDate>,
-    target_date: Option<NaiveDate>,
-    archived_at: Option<DateTime<Utc>>,
-    created_at: DateTime<Utc>,
-    updated_at: DateTime<Utc>,
+    start_date: Option<Date>,
+    target_date: Option<Date>,
+    archived_at: Option<Timestamp>,
+    created_at: Timestamp,
+    updated_at: Timestamp,
 }
 
 #[derive(FromRow)]
@@ -34,8 +35,8 @@ struct MilestoneRow {
     project_id: i64,
     name: String,
     description: String,
-    target_date: Option<NaiveDate>,
-    completed_at: Option<DateTime<Utc>>,
+    target_date: Option<Date>,
+    completed_at: Option<Timestamp>,
 }
 
 #[derive(FromRow)]
@@ -142,7 +143,7 @@ pub async fn plan(pool: &SqlitePool, id: i64) -> ApiResult<ProjectPlan> {
     })
 }
 
-fn check_period(start: Option<NaiveDate>, target: Option<NaiveDate>) -> ApiResult<()> {
+fn check_period(start: Option<Date>, target: Option<Date>) -> ApiResult<()> {
     validate::date("start_date", start)?;
     validate::date("target_date", target)?;
     match (start, target) {
@@ -172,7 +173,7 @@ pub async fn create(pool: &SqlitePool, request: CreateProject) -> ApiResult<Proj
     .bind(request.status)
     .bind(request.start_date)
     .bind(request.target_date)
-    .bind(Utc::now())
+    .bind(Timestamp::now())
     .execute(&mut *transaction)
     .await?;
     let project = load_one(&mut transaction, result.last_insert_rowid()).await?;
@@ -197,7 +198,7 @@ pub async fn update(pool: &SqlitePool, id: i64, changes: UpdateProject) -> ApiRe
     .bind(changes.status.unwrap_or(current.status))
     .bind(start_date)
     .bind(target_date)
-    .bind(Utc::now())
+    .bind(Timestamp::now())
     .bind(id)
     .execute(&mut *transaction)
     .await?;
@@ -207,7 +208,7 @@ pub async fn update(pool: &SqlitePool, id: i64, changes: UpdateProject) -> ApiRe
 }
 
 pub async fn set_archived(pool: &SqlitePool, id: i64, archived: bool) -> ApiResult<Project> {
-    let now = Utc::now();
+    let now = Timestamp::now();
     let mut transaction = db::begin_write(pool).await?;
     sqlx::query("UPDATE projects SET archived_at = ?, updated_at = ? WHERE id = ?")
         .bind(archived.then_some(now))
