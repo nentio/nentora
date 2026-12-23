@@ -32,7 +32,7 @@ export function CreateAccountDialog({ onClose, onCreated }: CreateAccountDialogP
   const [role, setRole] = useState<Role>('member')
 
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
+    <Dialog open onOpenChange={(open) => !open && !create.isPending && onClose()}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>New account</DialogTitle>
@@ -93,7 +93,7 @@ export function CreateAccountDialog({ onClose, onCreated }: CreateAccountDialogP
           </FormField>
           <FormError message={generalError(create.error, ['display_name', 'username'])} />
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={onClose}>
+            <Button type="button" variant="outline" disabled={create.isPending} onClick={onClose}>
               Cancel
             </Button>
             <Button type="submit" disabled={create.isPending}>

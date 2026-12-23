@@ -63,6 +63,39 @@ test('returns to the requested page after an expired session', async ({ page, me
   await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible()
 })
 
+test('shows secrets that are created while someone tries to leave', async ({ page, member }) => {
+  expect(member).toBeTruthy()
+  await page.getByRole('link', { name: 'Settings' }).click()
+  await page.getByRole('button', { name: 'Set up two-factor' }).click()
+  await page.getByLabel('Confirm your password').fill(MEMBER_PASSWORD)
+  await page.getByRole('button', { name: 'Continue' }).click()
+  const key = await page.getByRole('paragraph').filter({ has: page.getByLabel('Copy key') }).innerText()
+  await page.route('**/api/v1/me/mfa/enable', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1000))
+    await route.continue()
+  })
+  await page.getByLabel('Six-digit code').fill(await totp(key.trim()))
+  await page.getByRole('button', { name: 'Turn on two-factor' }).click()
+  await expect(page.getByRole('button', { name: 'Cancel' })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'I have stored them' })).toBeVisible()
+})
+
+test('shows a temporary password that is created while someone tries to leave', async ({ page }) => {
+  await signIn(page, ADMIN.username, ADMIN.password)
+  await page.getByRole('link', { name: 'Administration' }).click()
+  await page.route('**/api/v1/admin/users', async (route) => {
+    if (route.request().method() === 'POST') await new Promise((resolve) => setTimeout(resolve, 1000))
+    await route.continue()
+  })
+  await page.getByRole('button', { name: 'New account' }).click()
+  await page.getByLabel('Name', { exact: true }).fill('Newcomer')
+  await page.getByLabel('Username').fill(`new-${randomBytes(4).toString('hex')}`)
+  await page.getByRole('button', { name: 'Create account' }).click()
+  await expect(page.getByRole('button', { name: 'Create account' })).toBeDisabled()
+  await page.keyboard.press('Escape')
+  await expect(page.getByTestId('temporary-password')).toBeVisible()
+})
+
 async function totp(base32: string): Promise<string> {
   const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'
   const bits = [...base32].map((character) => alphabet.indexOf(character).toString(2).padStart(5, '0')).join('')

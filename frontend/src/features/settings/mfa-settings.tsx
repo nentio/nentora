@@ -71,6 +71,7 @@ function ConfirmStep({ action, onCancel, onSetup, onCodes, onDisabled }: Confirm
   const regenerate = useRegenerateRecoveryCodes()
   const [password, setPassword] = useState('')
   const error = start.error ?? disable.error ?? regenerate.error
+  const pending = start.isPending || disable.isPending || regenerate.isPending
 
   function submit() {
     if (action === 'enable') start.mutate(password, { onSuccess: onSetup })
@@ -101,10 +102,10 @@ function ConfirmStep({ action, onCancel, onSetup, onCodes, onDisabled }: Confirm
       </FormField>
       <FormError message={generalError(error, ['password'])} />
       <div className="flex gap-2">
-        <Button type="submit" disabled={start.isPending || disable.isPending || regenerate.isPending}>
+        <Button type="submit" disabled={pending}>
           {CONFIRM_LABELS[action]}
         </Button>
-        <Button type="button" variant="outline" onClick={onCancel}>
+        <Button type="button" variant="outline" disabled={pending} onClick={onCancel}>
           Cancel
         </Button>
       </div>
@@ -162,7 +163,7 @@ function ScanStep({ setup, onCancel, onCodes }: ScanStepProps) {
         <Button type="submit" disabled={enable.isPending}>
           Turn on two-factor
         </Button>
-        <Button type="button" variant="outline" onClick={onCancel}>
+        <Button type="button" variant="outline" disabled={enable.isPending} onClick={onCancel}>
           Cancel
         </Button>
       </div>
