@@ -199,3 +199,22 @@ test('keeps typed text when it cannot be saved', async ({ page, member }) => {
   await page.reload()
   await expect(description).toHaveValue('A long explanation')
 })
+
+test('restores the first of two quick entries when it cannot be saved', async ({ page, member }) => {
+  expect(member).toBeTruthy()
+  await page.route('**/api/v1/tasks', async (route) => {
+    const request = route.request()
+    if (request.method() !== 'POST') return route.continue()
+    if (request.postDataJSON().title !== 'First') return route.continue()
+    await new Promise((resolve) => setTimeout(resolve, 1000))
+    await route.fulfill({ status: 500, json: {} })
+  })
+  await page.getByRole('button', { name: 'Add a task' }).click()
+  const title = page.getByLabel('Task title')
+  for (const entry of ['First', 'Second']) {
+    await title.fill(entry)
+    await title.press('Enter')
+  }
+  await expect(row(page, 'Second')).toBeVisible()
+  await expect(title).toHaveValue('First')
+})

@@ -44,16 +44,17 @@ export function TaskComposer({ defaultDate, announce = false, onDone }: TaskComp
   function submit(keepOpen: boolean) {
     const trimmed = title.trim()
     if (!trimmed) return
-    create.mutate(
-      { title: trimmed, scheduled_date: scheduled, deadline, recurrence, priority },
-      {
-        onError: () => setDraft((current) => (current.title ? current : draft)),
-        onSuccess: () => {
-          if (announce) toast(`Added to ${scheduled ? formatDay(scheduled, today) : 'Inbox'}`)
-          if (!keepOpen) onDone()
+    create
+      .mutateAsync(
+        { title: trimmed, scheduled_date: scheduled, deadline, recurrence, priority },
+        {
+          onSuccess: () => {
+            if (announce) toast(`Added to ${scheduled ? formatDay(scheduled, today) : 'Inbox'}`)
+            if (!keepOpen) onDone()
+          },
         },
-      },
-    )
+      )
+      .catch(() => setDraft((current) => (current.title ? current : draft)))
     setDraft({ ...EMPTY_DRAFT, scheduled })
   }
 

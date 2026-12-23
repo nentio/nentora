@@ -17,10 +17,9 @@ export function ItemComposer({ projectId, milestoneId, status, placeholder }: It
   function add() {
     const trimmed = title.trim()
     if (!trimmed) return
-    create.mutate(
-      { projectId, title: trimmed, status, milestone_id: milestoneId },
-      { onError: () => setTitle((current) => current || trimmed) },
-    )
+    create
+      .mutateAsync({ projectId, title: trimmed, status, milestone_id: milestoneId })
+      .catch(() => setTitle((current) => current || trimmed))
     setTitle('')
   }
 

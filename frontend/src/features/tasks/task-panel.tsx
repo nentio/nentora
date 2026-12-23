@@ -189,10 +189,9 @@ function Subtasks({ task, done }: { task: Task; done: boolean }) {
   function add() {
     const trimmed = title.trim()
     if (!trimmed) return
-    create.mutate(
-      { title: trimmed, parent_id: task.id },
-      { onError: () => setTitle((current) => current || trimmed) },
-    )
+    create
+      .mutateAsync({ title: trimmed, parent_id: task.id })
+      .catch(() => setTitle((current) => current || trimmed))
     setTitle('')
   }
 
