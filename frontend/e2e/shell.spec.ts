@@ -53,4 +53,17 @@ test.describe('on a phone', () => {
     await menu.getByRole('link', { name: /^Today/ }).tap()
     await expect(menu).toBeHidden()
   })
+
+  test('undoes a completion from the task details', async ({ page, member }) => {
+    expect(member).toBeTruthy()
+    await page.getByRole('button', { name: 'New task' }).tap()
+    await page.getByLabel('Task title').fill('Buy stamps')
+    await page.keyboard.press('Enter')
+    await page.locator('[data-row]', { hasText: 'Buy stamps' }).tap()
+    const sheet = page.getByRole('dialog', { name: 'Task details' })
+    await sheet.getByRole('checkbox', { name: 'Complete task' }).tap()
+    await expect(sheet.getByRole('checkbox', { name: 'Reopen task' })).toBeVisible()
+    await page.locator('[data-sonner-toast] button', { hasText: 'Undo' }).tap({ timeout: 3000 })
+    await expect(sheet.getByRole('checkbox', { name: 'Complete task' })).toBeVisible()
+  })
 })

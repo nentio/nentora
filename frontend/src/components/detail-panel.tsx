@@ -47,6 +47,9 @@ export function DetailPanel({ label, actions, onClose, children }: DetailPanelPr
           event.preventDefault()
           if (event.currentTarget instanceof HTMLElement) event.currentTarget.focus()
         }}
+        onPointerDownOutside={(event) => {
+          if (event.target instanceof Element && event.target.closest('[data-sonner-toast]')) event.preventDefault()
+        }}
         className="top-auto bottom-0 flex h-[88dvh] max-w-full translate-y-0 flex-col gap-0 rounded-b-none p-0 sm:max-w-xl"
       >
         <DialogTitle className="sr-only">{label}</DialogTitle>
