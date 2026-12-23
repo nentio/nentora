@@ -1,12 +1,26 @@
 import type { QueryClient } from '@tanstack/react-query'
-import { createRootRouteWithContext, createRoute, createRouter, Outlet, redirect } from '@tanstack/react-router'
+import {
+  createRootRouteWithContext,
+  createRoute,
+  createRouter,
+  notFound,
+  Outlet,
+  redirect,
+} from '@tanstack/react-router'
 import { NotFound, RouteError } from '@/components/route-fallbacks'
 import { AccountsPage } from '@/features/admin/accounts-page'
 import { accountsQuery } from '@/features/admin/api'
 import { FirstPasswordPage } from '@/features/auth/first-password-page'
 import { LoginPage } from '@/features/auth/login-page'
 import { profileQuery } from '@/features/auth/session'
+import { planQuery, projectsQuery } from '@/features/projects/api'
+import { BoardPage } from '@/features/projects/board-page'
+import { OverviewPage } from '@/features/projects/overview-page'
+import { PlanPage } from '@/features/projects/plan-page'
+import { ProjectLayout } from '@/features/projects/project-layout'
+import { ProjectsPage } from '@/features/projects/projects-page'
 import { SettingsPage } from '@/features/settings/settings-page'
+import { AppShell } from '@/features/shell/app-shell'
 import { completedHistoryQuery, openTasksQuery } from '@/features/tasks/api'
 import { CompletedPage } from '@/features/tasks/completed-page'
 import { InboxPage } from '@/features/tasks/inbox-page'
@@ -67,6 +81,7 @@ const appRoute = createRoute({
     if (profile.must_change_password) throw redirect({ to: '/first-password' })
     return { profile }
   },
+  component: AppShell,
 })
 
 const tasksRoute = createRoute({
@@ -87,6 +102,37 @@ const completedRoute = createRoute({
   component: CompletedPage,
 })
 
+const overviewRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/overview',
+  loader: ({ context }) => context.queryClient.ensureQueryData(projectsQuery),
+  component: OverviewPage,
+})
+const projectsRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/projects',
+  loader: ({ context }) => context.queryClient.ensureQueryData(projectsQuery),
+  component: ProjectsPage,
+})
+
+const projectRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/projects/$projectId',
+  params: {
+    parse: ({ projectId }) => {
+      const id = positiveInteger(projectId)
+      if (id === undefined) throw notFound()
+      return { projectId: id }
+    },
+    stringify: ({ projectId }) => ({ projectId: String(projectId) }),
+  },
+  validateSearch: (search): { item?: number } => ({ item: positiveInteger(search.item) }),
+  loader: ({ context, params }) => context.queryClient.ensureQueryData(planQuery(params.projectId)),
+  component: ProjectLayout,
+})
+
+const planRoute = createRoute({ getParentRoute: () => projectRoute, path: '/', component: PlanPage })
+const boardRoute = createRoute({ getParentRoute: () => projectRoute, path: '/board', component: BoardPage })
 const settingsRoute = createRoute({ getParentRoute: () => appRoute, path: '/settings', component: SettingsPage })
 const administrationRoute = createRoute({
   getParentRoute: () => appRoute,
@@ -104,6 +150,9 @@ const routeTree = rootRoute.addChildren([
   firstPasswordRoute,
   appRoute.addChildren([
     tasksRoute.addChildren([inboxRoute, todayRoute, upcomingRoute, completedRoute]),
+    overviewRoute,
+    projectsRoute,
+    projectRoute.addChildren([planRoute, boardRoute]),
     settingsRoute,
     administrationRoute,
   ]),
