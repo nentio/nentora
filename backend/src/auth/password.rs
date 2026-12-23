@@ -3,7 +3,10 @@ use std::sync::{Arc, LazyLock};
 use anyhow::anyhow;
 use argon2::{Argon2, PasswordHasher, PasswordVerifier, password_hash::phc::PasswordHash};
 use rand::{RngExt, distr::slice::Choose, rand_core::UnwrapErr, rngs::SysRng};
-use tokio::{sync::Semaphore, task::spawn_blocking};
+use tokio::{
+    sync::{OwnedSemaphorePermit, Semaphore},
+    task::spawn_blocking,
+};
 
 use crate::error::{ApiError, ApiResult};
 
@@ -32,17 +35,30 @@ impl Default for Hasher {
 }
 
 impl Hasher {
-    pub async fn hash(&self, password: String) -> ApiResult<String> {
-        let _permit = self.permits.acquire().await.map_err(anyhow::Error::from)?;
-        let hash = spawn_blocking(move || hash_blocking(&password))
+    async fn permit(&self) -> ApiResult<OwnedSemaphorePermit> {
+        Ok(self
+            .permits
+            .clone()
+            .acquire_owned()
             .await
-            .map_err(anyhow::Error::from)??;
+            .map_err(anyhow::Error::from)?)
+    }
+
+    pub async fn hash(&self, password: String) -> ApiResult<String> {
+        let permit = self.permit().await?;
+        let hash = spawn_blocking(move || {
+            let _permit = permit;
+            hash_blocking(&password)
+        })
+        .await
+        .map_err(anyhow::Error::from)??;
         Ok(hash)
     }
 
     pub async fn verify(&self, password: String, hash: Option<String>) -> ApiResult<bool> {
-        let _permit = self.permits.acquire().await.map_err(anyhow::Error::from)?;
+        let permit = self.permit().await?;
         let matches = spawn_blocking(move || {
+            let _permit = permit;
             let known = hash.is_some();
             let hash = hash.as_deref().unwrap_or(&UNKNOWN_USER_HASH);
             let parsed = PasswordHash::new(hash).map_err(|error| anyhow!("{error}"))?;
@@ -115,6 +131,24 @@ mod tests {
                 .unwrap()
         );
         assert!(!hasher.verify("wrong".into(), Some(hash)).await.unwrap());
+    }
+
+    #[tokio::test]
+    async fn abandoned_requests_keep_their_place_until_the_hash_is_done() {
+        let hasher = Hasher::default();
+        tokio::select! {
+            biased;
+            _ = hasher.hash("correct horse battery".into()) => panic!("hashing takes longer"),
+            () = tokio::task::yield_now() => {}
+        }
+        assert_eq!(hasher.permits.available_permits(), CONCURRENT_HASHES - 1);
+        let hasher = Hasher::default();
+        tokio::select! {
+            biased;
+            _ = hasher.verify("wrong".into(), None) => panic!("hashing takes longer"),
+            () = tokio::task::yield_now() => {}
+        }
+        assert_eq!(hasher.permits.available_permits(), CONCURRENT_HASHES - 1);
     }
 
     #[tokio::test]
