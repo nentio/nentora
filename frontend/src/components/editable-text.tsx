@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { cn } from 'cn'
 
 const SAVE_DELAY_MS = 800
@@ -25,17 +25,20 @@ export function EditableText({
   onSave,
 }: EditableTextProps) {
   const [draft, setDraft] = useState<string | null>(null)
+  const pendingSave = useRef<Promise<boolean> | null>(null)
 
   async function save() {
     if (draft === null) return true
     const next = multiline ? draft.trimEnd() : draft.trim()
-    if (next === value || (!next && required)) return true
-    try {
-      await onSave(next)
-      return true
-    } catch {
-      return false
-    }
+    if (next === value || (!next && required)) return pendingSave.current ?? true
+    const attempt = onSave(next).then(
+      () => true,
+      () => false,
+    )
+    pendingSave.current = attempt
+    const saved = await attempt
+    if (pendingSave.current === attempt) pendingSave.current = null
+    return saved
   }
 
   async function finish() {

@@ -288,3 +288,21 @@ test('reports a change that cannot be sent while offline', async ({ page, member
   await expect(page.getByLabel('Task title')).toHaveValue('Offline')
   await context.setOffline(false)
 })
+
+test('keeps typed text when leaving the field during a save that fails', async ({ page, member }) => {
+  expect(member).toBeTruthy()
+  await addWithKeyboard(page, 'Draft')
+  await row(page, 'Draft').click()
+  await page.route('**/api/v1/tasks/*', async (route) => {
+    if (route.request().method() !== 'PATCH') return route.continue()
+    await new Promise((resolve) => setTimeout(resolve, 1000))
+    await route.fulfill({ status: 500, json: {} })
+  })
+  const description = page.getByLabel('Description')
+  const saving = page.waitForRequest((request) => request.method() === 'PATCH')
+  await description.fill('A long explanation')
+  await saving
+  await description.blur()
+  await expect(page.getByText('The server answered with status 500.')).toBeVisible()
+  await expect(description).toHaveValue('A long explanation')
+})
