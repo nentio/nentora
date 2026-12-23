@@ -28,8 +28,10 @@ test('plans a project from idea to milestone to progress', async ({ page, member
 
   await page.getByRole('link', { name: 'Board' }).click()
   const completed = page.getByRole('region', { name: 'Completed' })
+  const moved = page.waitForResponse((response) => response.url().endsWith('/move'))
   await drag(page, page.locator('[data-row]', { hasText: 'Daily planner' }), completed.getByLabel('Add an item'))
   await expect(completed.locator('[data-row]')).toHaveText([/Daily planner/])
+  expect((await moved).ok()).toBe(true)
   await page.reload()
   await expect(completed.locator('[data-row]')).toHaveText([/Daily planner/])
   await expect(page.getByText('1 of 1 done')).toBeVisible()
