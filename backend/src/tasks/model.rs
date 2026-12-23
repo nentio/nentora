@@ -92,6 +92,7 @@ pub struct MoveTask {
 #[into_params(parameter_in = Query)]
 pub struct CompletedQuery {
     pub since: Option<Timestamp>,
+    pub before: Option<Timestamp>,
     pub before_id: Option<i64>,
 }
 

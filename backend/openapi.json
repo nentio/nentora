@@ -1201,6 +1201,14 @@
             }
           },
           {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Timestamp"
+            }
+          },
+          {
             "name": "before_id",
             "in": "query",
             "required": false,

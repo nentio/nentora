@@ -1816,6 +1816,7 @@ export interface operations {
         parameters: {
             query?: {
                 since?: components["schemas"]["Timestamp"];
+                before?: components["schemas"]["Timestamp"];
                 before_id?: number;
             };
             header?: never;

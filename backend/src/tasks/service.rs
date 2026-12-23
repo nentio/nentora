@@ -155,11 +155,12 @@ pub async fn list_completed(
     owner_id: i64,
     query: CompletedQuery,
 ) -> ApiResult<CompletedPage> {
+    if query.before.is_some() != query.before_id.is_some() {
+        return Err(ApiError::BadRequest(
+            "Send before and before_id together.".to_owned(),
+        ));
+    }
     let mut transaction = pool.begin().await?;
-    let before = match query.before_id {
-        Some(id) => load(&mut transaction, owner_id, id).await?.completed_at,
-        None => None,
-    };
     let mut tasks: Vec<TaskRow> = sqlx::query_as(
         "SELECT * FROM personal_tasks
          WHERE owner_id = ?1 AND parent_id IS NULL AND completed_at IS NOT NULL
@@ -169,7 +170,7 @@ pub async fn list_completed(
     )
     .bind(owner_id)
     .bind(query.since)
-    .bind(before)
+    .bind(query.before)
     .bind(query.before_id)
     .bind(COMPLETED_PAGE_SIZE as i64 + 1)
     .fetch_all(&mut *transaction)

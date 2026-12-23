@@ -154,3 +154,20 @@ test('restores every field when a task cannot be saved', async ({ page, member }
   await expect(page.getByRole('button', { name: 'Every day' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'High' })).toBeVisible()
 })
+
+test('shows older completed tasks after the first page', async ({ page, member, baseURL }) => {
+  expect(member).toBeTruthy()
+  const headers = { origin: baseURL ?? '' }
+  const today = new Date().toISOString().slice(0, 10)
+  for (let index = 1; index <= 101; index++) {
+    const created = await page.request.post('/api/v1/tasks', { headers, data: { title: `Task ${index}.` } })
+    const { id } = await created.json()
+    await page.request.post(`/api/v1/tasks/${id}/complete`, { headers, data: { today } })
+  }
+  await page.goto('/completed')
+  await expect(row(page, 'Task 2.')).toBeVisible()
+  await expect(row(page, 'Task 1.')).toBeHidden()
+  await page.getByRole('button', { name: 'Show older tasks' }).click()
+  await expect(row(page, 'Task 1.')).toBeVisible()
+  await expect(page.locator('[data-row]')).toHaveCount(101)
+})

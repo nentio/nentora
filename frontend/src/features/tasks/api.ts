@@ -43,10 +43,14 @@ export const completedTodayQuery = (today: IsoDate) =>
 
 export const completedHistoryQuery = infiniteQueryOptions({
   queryKey: [...TASKS, 'completed', 'history'],
-  initialPageParam: undefined as number | undefined,
-  queryFn: ({ pageParam }) =>
-    unwrap(api.GET('/api/v1/tasks/completed', { params: { query: { before_id: pageParam } } })),
-  getNextPageParam: (page) => (page.has_more ? page.tasks.at(-1)?.id : undefined),
+  initialPageParam: undefined as Task | undefined,
+  queryFn: ({ pageParam: last }) =>
+    unwrap(
+      api.GET('/api/v1/tasks/completed', {
+        params: { query: { before: last?.completed_at ?? undefined, before_id: last?.id } },
+      }),
+    ),
+  getNextPageParam: (page) => (page.has_more ? page.tasks.at(-1) : undefined),
 })
 
 type OptimisticChange<Variables> = (tasks: Task[], variables: Variables) => Task[]

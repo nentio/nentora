@@ -51,7 +51,6 @@ async fn personal_tasks_are_invisible_to_everyone_else() {
         admin
             .post("/tasks", json!({ "title": "Child", "parent_id": id }))
             .await,
-        admin.get(&format!("/tasks/completed?before_id={id}")).await,
     ] {
         assert_eq!(reply.status, StatusCode::NOT_FOUND);
     }
@@ -303,10 +302,7 @@ async fn invalid_tasks_are_rejected() {
     assert_eq!(reply.status, StatusCode::UNPROCESSABLE_ENTITY);
 }
 
-#[tokio::test]
-async fn completed_tasks_are_paged_from_newest_to_oldest() {
-    let app = TestApp::new().await;
-    let client = app.admin().await;
+async fn seed_completed(app: &TestApp) {
     sqlx::query(
         "WITH RECURSIVE numbers (n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM numbers WHERE n < 150)
          INSERT INTO personal_tasks (owner_id, title, completed_at, position, created_at, updated_at)
@@ -316,14 +312,25 @@ async fn completed_tasks_are_paged_from_newest_to_oldest() {
     .execute(&app.pool)
     .await
     .unwrap();
+}
+
+fn older_than(task: &Value) -> String {
+    format!(
+        "/tasks/completed?before={}&before_id={}",
+        task["completed_at"].as_str().unwrap(),
+        task["id"]
+    )
+}
+
+#[tokio::test]
+async fn completed_tasks_are_paged_from_newest_to_oldest() {
+    let app = TestApp::new().await;
+    let client = app.admin().await;
+    seed_completed(&app).await;
     let first = client.get("/tasks/completed").await.body;
     assert_eq!(first["has_more"], true);
     assert_eq!(first["tasks"][0]["title"], "Task 150");
-    let last = first["tasks"].as_array().unwrap().last().unwrap()["id"].clone();
-    let second = client
-        .get(&format!("/tasks/completed?before_id={last}"))
-        .await
-        .body;
+    let second = client.get(&older_than(&first["tasks"][99])).await.body;
     assert_eq!(second["has_more"], false);
     assert_eq!(second["tasks"].as_array().unwrap().len(), 50);
     assert_eq!(second["tasks"][49]["title"], "Task 1");
@@ -332,4 +339,33 @@ async fn completed_tasks_are_paged_from_newest_to_oldest() {
         .await
         .body;
     assert!(since["tasks"].as_array().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn paging_continues_after_the_last_listed_task_is_reopened_or_deleted() {
+    for reopen in [true, false] {
+        let app = TestApp::new().await;
+        let client = app.admin().await;
+        seed_completed(&app).await;
+        let last = client.get("/tasks/completed").await.body["tasks"][99].clone();
+        let path = format!("/tasks/{}", last["id"]);
+        if reopen {
+            client.post_empty(&format!("{path}/reopen")).await;
+        } else {
+            client.delete(&path).await;
+        }
+        let second = client.get(&older_than(&last)).await;
+        assert_eq!(second.status, StatusCode::OK);
+        assert_eq!(second.body["tasks"][0]["title"], "Task 50");
+    }
+}
+
+#[tokio::test]
+async fn incomplete_page_cursors_are_rejected() {
+    let app = TestApp::new().await;
+    let client = app.admin().await;
+    for query in ["before_id=1", "before=2026-01-01T00:00:00Z"] {
+        let reply = client.get(&format!("/tasks/completed?{query}")).await;
+        assert_eq!(reply.status, StatusCode::BAD_REQUEST, "{query}");
+    }
 }
