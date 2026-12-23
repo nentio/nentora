@@ -49,6 +49,28 @@ impl Recurrence {
         }
     }
 
+    pub fn falls_on_same_days(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Daily { .. }, Self::Daily { .. }) => true,
+            (
+                Self::Weekly { weekdays, .. },
+                Self::Weekly {
+                    weekdays: other, ..
+                },
+            ) => weekdays == other,
+            (Self::Monthly { day, .. }, Self::Monthly { day: other, .. }) => day == other,
+            (
+                Self::Yearly { month, day, .. },
+                Self::Yearly {
+                    month: other_month,
+                    day: other_day,
+                    ..
+                },
+            ) => (month, day) == (other_month, other_day),
+            _ => false,
+        }
+    }
+
     pub fn next_after(&self, occurrence: Date, today: Date) -> Option<Date> {
         let mut next = self.following(occurrence)?;
         while next <= today {

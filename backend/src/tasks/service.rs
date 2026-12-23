@@ -331,12 +331,10 @@ pub async fn update(
         changes.recurrence.unwrap_or_else(|| previous_rule.clone()),
         scheduled_date,
     )?;
-    let occurrence_date = if recurrence.is_none() {
-        None
-    } else if recurrence == previous_rule {
-        task.occurrence_date
-    } else {
-        scheduled_date
+    let occurrence_date = match (&recurrence, &previous_rule) {
+        (None, _) => None,
+        (Some(rule), Some(previous)) if rule.falls_on_same_days(previous) => task.occurrence_date,
+        _ => scheduled_date,
     };
 
     sqlx::query(

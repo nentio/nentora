@@ -273,6 +273,28 @@ async fn postponing_one_occurrence_keeps_the_series_on_schedule() {
 }
 
 #[tokio::test]
+async fn changing_only_the_interval_does_not_bring_back_an_occurrence_done_early() {
+    let app = TestApp::new().await;
+    let client = app.admin().await;
+    let occurrence = in_days(3);
+    let weekday = occurrence.weekday().number_from_monday();
+    let rule = |interval: u32| json!({ "frequency": "weekly", "interval": interval, "weekdays": [weekday] });
+    let id = create(
+        &client,
+        json!({ "title": "Review", "scheduled_date": occurrence, "recurrence": rule(1) }),
+    )
+    .await;
+    let path = format!("/tasks/{id}");
+    client
+        .patch(&path, json!({ "scheduled_date": today() }))
+        .await;
+    client.patch(&path, json!({ "recurrence": rule(2) })).await;
+    complete(&client, id).await;
+    let next = &client.get("/tasks").await.body[0];
+    assert_eq!(next["scheduled_date"], json!(in_days(17)));
+}
+
+#[tokio::test]
 async fn invalid_tasks_are_rejected() {
     let app = TestApp::new().await;
     let client = app.admin().await;
