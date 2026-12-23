@@ -7,6 +7,15 @@ publish = false
 [profile.dev]
 debug = "line-tables-only"
 
+[profile.dev.package."*"]
+debug = false
+
+[profile.dev.package.argon2]
+opt-level = 3
+
+[profile.release]
+strip = true
+
 [dependencies]
 anyhow = "1.0.105"
 argon2 = "0.6.0"
