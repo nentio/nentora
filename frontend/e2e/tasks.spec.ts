@@ -306,3 +306,22 @@ test('keeps typed text when leaving the field during a save that fails', async (
   await expect(page.getByText('The server answered with status 500.')).toBeVisible()
   await expect(description).toHaveValue('A long explanation')
 })
+
+test('keeps a new task open when search is requested', async ({ page, member }) => {
+  expect(member).toBeTruthy()
+  await page.keyboard.press('n')
+  await page.getByLabel('Task title').fill('Half a thought')
+  await page.keyboard.press('ControlOrMeta+k')
+  await expect(page.getByLabel('Task title')).toHaveValue('Half a thought')
+  await expect(page.getByPlaceholder('Search tasks, projects, and commands')).toHaveCount(0)
+})
+
+test('opens search over the task details in a narrow window', async ({ page, member }) => {
+  expect(member).toBeTruthy()
+  await page.setViewportSize({ width: 900, height: 800 })
+  await addWithKeyboard(page, 'Read the notes')
+  await row(page, 'Read the notes').click()
+  await expect(page.getByRole('dialog', { name: 'Task details' })).toBeVisible()
+  await page.keyboard.press('ControlOrMeta+k')
+  await expect(page.getByPlaceholder('Search tasks, projects, and commands')).toBeVisible()
+})

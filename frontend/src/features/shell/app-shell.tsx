@@ -52,7 +52,9 @@ export function AppShell() {
     ...Object.fromEntries(
       [...PERSONAL, ...SHARED].map(({ shortcut, to }) => [shortcut, () => void navigate({ to })]),
     ),
-    'mod+k': () => setOverlay({ kind: 'palette' }),
+    'mod+k': () => {
+      if (overlay?.kind !== 'task' && overlay?.kind !== 'idea') setOverlay({ kind: 'palette' })
+    },
     '/': () => setOverlay({ kind: 'palette' }),
     '?': () => setOverlay({ kind: 'shortcuts' }),
     '[': toggleSidebar,
