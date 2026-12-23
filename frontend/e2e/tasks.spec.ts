@@ -258,3 +258,22 @@ test('leaves a task alone when it is dropped outside every list', async ({ page,
   await expect(page.locator('[data-row]')).toHaveText([/Alpha/, /Beta/, /Gamma/, /Delta/])
   expect(changes).toEqual([])
 })
+
+test('keeps the list in place when a task is opened after jumping to a day', async ({ page, member, baseURL }) => {
+  expect(member).toBeTruthy()
+  const date = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10)
+  for (let day = 2; day <= 40; day++) {
+    await page.request.post('/api/v1/tasks', {
+      headers: { origin: baseURL ?? '' },
+      data: { title: `Day ${day}.`, scheduled_date: date(day) },
+    })
+  }
+  await page.goto('/today')
+  await page.getByRole('navigation', { name: 'The next seven days' }).getByRole('link').nth(2).click()
+  await expect(page).toHaveURL(/\/upcoming#/)
+  await row(page, 'Day 40.').scrollIntoViewIfNeeded()
+  await row(page, 'Day 40.').click()
+  await expect(page.getByRole('complementary', { name: 'Task details' })).toBeVisible()
+  await page.waitForTimeout(300)
+  await expect(row(page, 'Day 40.')).toBeInViewport()
+})

@@ -8,6 +8,13 @@ export function useSelectedTask() {
   return {
     selectedId: task,
     select: (id: number | undefined) =>
-      navigate({ to: '.', search: (search) => ({ ...search, task: id }), replace: task !== undefined, resetScroll: false, hash: true }),
+      navigate({
+        to: '.',
+        search: (search) => ({ ...search, task: id }),
+        replace: task !== undefined,
+        resetScroll: false,
+        hash: true,
+        hashScrollIntoView: false,
+      }),
   }
 }
