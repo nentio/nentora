@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Plus } from 'lucide-react'
 import { useCreateItem, type ItemStatus } from './api'
 
@@ -12,6 +12,7 @@ interface ItemComposerProps {
 export function ItemComposer({ projectId, milestoneId, status, placeholder }: ItemComposerProps) {
   const create = useCreateItem()
   const [title, setTitle] = useState('')
+  const discarding = useRef(false)
 
   function add() {
     const trimmed = title.trim()
@@ -32,12 +33,16 @@ export function ItemComposer({ projectId, milestoneId, status, placeholder }: It
         maxLength={300}
         value={title}
         onChange={(event) => setTitle(event.target.value)}
-        onBlur={add}
+        onBlur={() => {
+          if (!discarding.current) add()
+          discarding.current = false
+        }}
         onKeyDown={(event) => {
           if (event.nativeEvent.isComposing) return
           if (event.key === 'Enter') add()
           if (event.key === 'Escape') {
             setTitle('')
+            discarding.current = true
             event.currentTarget.blur()
           }
         }}

@@ -52,3 +52,17 @@ test('archives, restores, and deletes a project', async ({ page, member }) => {
   await expect(page).toHaveURL(/\/projects$/)
   await expect(page.getByText(name)).toHaveCount(0)
 })
+
+test('discards a new item with Escape', async ({ page, member }) => {
+  await page.getByRole('link', { name: 'Projects', exact: true }).click()
+  await page.getByRole('button', { name: 'New project' }).click()
+  await page.getByLabel('Name').fill(`Ideas of ${member}`)
+  await page.getByRole('button', { name: 'Create project' }).click()
+  const composer = page.getByPlaceholder('Capture an idea')
+  await composer.fill('Half an idea')
+  await composer.press('Escape')
+  await expect(composer).toHaveValue('')
+  await composer.fill('Whole idea')
+  await composer.blur()
+  await expect(page.locator('[data-row]')).toHaveText([/Whole idea/])
+})
