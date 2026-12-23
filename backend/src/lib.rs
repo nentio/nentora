@@ -5,6 +5,7 @@ pub mod config;
 pub mod db;
 mod error;
 mod extract;
+mod projects;
 mod security;
 mod tasks;
 pub mod users;

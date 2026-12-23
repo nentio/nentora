@@ -14,7 +14,7 @@ use crate::{
     auth::{self, password::Hasher, rate_limit::RateLimiter},
     config::Config,
     error::{ApiError, ErrorBody},
-    security, tasks, users,
+    projects, security, tasks, users,
 };
 
 const BODY_LIMIT_BYTES: usize = 256 * 1024;
@@ -49,7 +49,8 @@ fn routes() -> OpenApiRouter<AppState> {
     let v1 = OpenApiRouter::new()
         .merge(auth::routes())
         .merge(users::routes())
-        .merge(tasks::routes());
+        .merge(tasks::routes())
+        .merge(projects::routes());
     OpenApiRouter::with_openapi(ApiDoc::openapi()).nest("/api/v1", v1)
 }
 
