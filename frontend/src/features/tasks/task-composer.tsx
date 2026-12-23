@@ -16,7 +16,7 @@ import { useCreateTask, type Priority, type Recurrence } from './api'
 import { PriorityMark } from './priority'
 import { PRIORITIES, priorityLabel } from './priority-labels'
 import { RecurrencePicker } from './recurrence-picker'
-import { describeRecurrence } from './recurrence'
+import { describeRecurrence, followDate } from './recurrence'
 
 interface Draft {
   title: string
@@ -86,7 +86,12 @@ export function TaskComposer({ defaultDate, announce = false, onDone }: TaskComp
         <DatePicker
           value={scheduled}
           clearLabel="Move to Inbox"
-          onChange={(date) => change(date ? { scheduled: date } : { scheduled: null, recurrence: null })}
+          onChange={(date) =>
+            change({
+              scheduled: date,
+              recurrence: date && recurrence && scheduled ? followDate(recurrence, scheduled, date) : null,
+            })
+          }
         >
           <Chip active={scheduled !== null} icon={<CalendarDays />}>
             {scheduled ? formatDay(scheduled, today) : 'Schedule'}

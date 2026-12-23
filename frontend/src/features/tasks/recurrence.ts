@@ -32,6 +32,13 @@ export function recurrenceFrom(
   }
 }
 
+export function followDate(rule: Recurrence, from: IsoDate, to: IsoDate): Recurrence {
+  const derived = recurrenceFrom(rule.frequency, rule.interval, from)
+  return describeRecurrence(rule) === describeRecurrence(derived)
+    ? recurrenceFrom(rule.frequency, rule.interval, to)
+    : rule
+}
+
 export function withCalendarDayOf(current: Recurrence | null, rule: Recurrence): Recurrence {
   if (current?.frequency === 'monthly' && rule.frequency === 'monthly') return { ...rule, day: current.day }
   if (current?.frequency === 'yearly' && rule.frequency === 'yearly') {
