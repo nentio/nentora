@@ -228,6 +228,36 @@ async fn a_login_in_progress_fails_when_the_account_changes() {
     }
 }
 
+#[tokio::test]
+async fn a_password_change_in_progress_does_not_undo_a_reset() {
+    let app = TestApp::new().await;
+    app.member("mira").await;
+    let client = app.admin().await;
+    let mut transaction = app.pool.begin_with("BEGIN IMMEDIATE").await.unwrap();
+    sqlx::query(
+        "UPDATE users SET must_change_password = 1,
+                password_hash = (SELECT password_hash FROM users WHERE username = 'mira')
+         WHERE username = 'ada'",
+    )
+    .execute(&mut *transaction)
+    .await
+    .unwrap();
+    let change = client.post(
+        "/me/password",
+        json!({ "current_password": ADMIN_PASSWORD, "new_password": "a brand new phrase" }),
+    );
+    let commit = async {
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        transaction.commit().await.unwrap();
+    };
+    let (changed, ()) = tokio::join!(change, commit);
+    assert_eq!(changed.status, StatusCode::UNAUTHORIZED);
+    let login = app
+        .login_response(json!({ "username": "ada", "password": "a brand new phrase" }))
+        .await;
+    assert_eq!(login.status(), StatusCode::UNAUTHORIZED);
+}
+
 fn code(secret: &str, step_offset: u64) -> String {
     let now = SystemTime::now()
         .duration_since(UNIX_EPOCH)

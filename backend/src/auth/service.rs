@@ -86,18 +86,18 @@ pub async fn confirm_password(
     user_id: i64,
     field: &'static str,
     password: String,
-) -> ApiResult<()> {
+) -> ApiResult<String> {
     let key = Key::Confirmation(user_id);
     state.limiter.record(key.clone())?;
     let hash: String = sqlx::query_scalar("SELECT password_hash FROM users WHERE id = ?")
         .bind(user_id)
         .fetch_one(&state.db)
         .await?;
-    if !state.hasher.verify(password, Some(hash)).await? {
+    if !state.hasher.verify(password, Some(hash.clone())).await? {
         return Err(ApiError::validation(field, "That password is incorrect."));
     }
     state.limiter.clear(&key);
-    Ok(())
+    Ok(hash)
 }
 
 pub async fn change_password(
@@ -113,17 +113,22 @@ pub async fn change_password(
             "Choose a password you are not using now.",
         ));
     }
-    confirm_password(state, user.id, "current_password", current).await?;
+    let current_hash = confirm_password(state, user.id, "current_password", current).await?;
     let hash = state.hasher.hash(new).await?;
     let mut transaction = db::begin_write(&state.db).await?;
-    sqlx::query(
-        "UPDATE users SET password_hash = ?, must_change_password = 0, updated_at = ? WHERE id = ?",
+    let changed = sqlx::query(
+        "UPDATE users SET password_hash = ?, must_change_password = 0, updated_at = ?
+         WHERE id = ? AND password_hash = ?",
     )
     .bind(hash)
     .bind(Timestamp::now())
     .bind(user.id)
+    .bind(current_hash)
     .execute(&mut *transaction)
     .await?;
+    if changed.rows_affected() == 0 {
+        return Err(ApiError::Unauthenticated);
+    }
     session::revoke_others(&mut *transaction, user.id, user.session_id).await?;
     transaction.commit().await?;
     Ok(())
