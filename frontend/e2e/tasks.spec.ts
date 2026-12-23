@@ -118,3 +118,18 @@ test('opens Today with its shortcut while a task has focus', async ({ page, memb
   await page.keyboard.press('t')
   await expect(page.getByText('Your inbox is empty')).toBeVisible()
 })
+
+test('does not drag a task from inside its date picker', async ({ page, member }) => {
+  expect(member).toBeTruthy()
+  for (const title of ['Alpha', 'Beta']) await addWithKeyboard(page, title)
+  await row(page, 'Alpha').hover()
+  await page.getByRole('button', { name: 'Schedule Alpha' }).click()
+  const preset = await page.getByRole('button', { name: 'Next Monday' }).boundingBox()
+  if (!preset) throw new Error('The date picker must be visible')
+  await page.mouse.move(preset.x + 20, preset.y + preset.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(preset.x + 60, preset.y + preset.height / 2, { steps: 5 })
+  await expect(page.getByText('Alpha')).toHaveCount(1)
+  await page.mouse.up()
+  await expect(row(page, 'Alpha')).toBeHidden()
+})

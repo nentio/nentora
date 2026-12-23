@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useState, type ReactNode, type SyntheticEvent } from 'react'
 import {
   closestCenter,
   DndContext,
@@ -86,11 +86,19 @@ export function SortableGroup({ id, ids, disabled = false, className, children }
 export function SortableEntry({ id, className, children }: { id: number; className?: string; children: ReactNode }) {
   const { setNodeRef, listeners, transform, transition, isDragging, isOver, active, items } = useSortable({ id })
   const receivesForeign = isOver && active !== null && !items.includes(active.id)
+  const listenersOutsidePopups = Object.fromEntries(
+    Object.entries(listeners ?? {}).map(([name, listener]) => [
+      name,
+      (event: SyntheticEvent) => {
+        if (event.currentTarget.contains(event.target as Node)) listener(event)
+      },
+    ]),
+  )
 
   return (
     <li
       ref={setNodeRef}
-      {...listeners}
+      {...listenersOutsidePopups}
       style={{ transform: CSS.Translate.toString(transform), transition }}
       className={cn(
         'relative list-none',
