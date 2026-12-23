@@ -1,0 +1,7 @@
+.git
+.husky
+data
+test-results
+**/node_modules
+**/dist
+backend/target
