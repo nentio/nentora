@@ -1,4 +1,4 @@
-import type { ErrorComponentProps } from '@tanstack/react-router'
+import { useRouter, type ErrorComponentProps } from '@tanstack/react-router'
 import { EmptyState, LoadError, Page } from './page'
 
 export function NotFound() {
@@ -9,6 +9,12 @@ export function NotFound() {
   )
 }
 
-export function RouteError({ error, reset }: ErrorComponentProps) {
-  return <LoadError error={error instanceof Error ? error : new Error(String(error))} onRetry={reset} />
+export function RouteError({ error }: ErrorComponentProps) {
+  const router = useRouter()
+  return (
+    <LoadError
+      error={error instanceof Error ? error : new Error(String(error))}
+      onRetry={() => void router.invalidate()}
+    />
+  )
 }

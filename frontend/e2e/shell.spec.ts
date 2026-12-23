@@ -13,6 +13,16 @@ test('shows the keyboard shortcuts and searches across both areas', async ({ pag
   await expect(page.getByRole('heading', { name: 'Completed', level: 1 })).toBeVisible()
 })
 
+test('loads a page again after a failure', async ({ page, member }) => {
+  expect(member).toBeTruthy()
+  await page.route('**/api/v1/tasks/completed', (route) => route.fulfill({ status: 400, json: {} }))
+  await page.getByRole('link', { name: 'Completed' }).click()
+  await expect(page.getByText('This page could not be loaded')).toBeVisible()
+  await page.unroute('**/api/v1/tasks/completed')
+  await page.getByRole('button', { name: 'Try again' }).click()
+  await expect(page.getByRole('heading', { name: 'Completed', level: 1 })).toBeVisible()
+})
+
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
 
