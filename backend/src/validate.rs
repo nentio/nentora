@@ -24,9 +24,13 @@ pub fn optional_text(field: &'static str, value: &str, max: usize) -> ApiResult<
     Ok(value.trim_end().to_owned())
 }
 
+pub fn is_supported_date(date: Date) -> bool {
+    (1970..=2200).contains(&date.year())
+}
+
 pub fn date(field: &'static str, value: Option<Date>) -> ApiResult<Option<Date>> {
     match value {
-        Some(date) if !(1970..=2200).contains(&date.year()) => Err(ApiError::validation(
+        Some(date) if !is_supported_date(date) => Err(ApiError::validation(
             field,
             "Choose a date between 1970 and 2200.",
         )),

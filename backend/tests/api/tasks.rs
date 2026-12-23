@@ -295,6 +295,22 @@ async fn changing_only_the_interval_does_not_bring_back_an_occurrence_done_early
 }
 
 #[tokio::test]
+async fn a_series_ends_before_dates_that_cannot_be_saved() {
+    let app = TestApp::new().await;
+    let client = app.admin().await;
+    let id = create(
+        &client,
+        json!({
+            "title": "Time capsule", "scheduled_date": today(),
+            "recurrence": { "frequency": "yearly", "interval": 200, "month": 1, "day": 1 }
+        }),
+    )
+    .await;
+    complete(&client, id).await;
+    assert!(titles(&client.get("/tasks").await.body).is_empty());
+}
+
+#[tokio::test]
 async fn invalid_tasks_are_rejected() {
     let app = TestApp::new().await;
     let client = app.admin().await;

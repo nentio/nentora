@@ -414,7 +414,10 @@ async fn create_next_occurrence(
     let (Some(Json(rule)), Some(occurrence)) = (&task.recurrence, task.occurrence_date) else {
         return Ok(());
     };
-    let Some(next_date) = rule.next_after(occurrence, today) else {
+    let next_date = rule
+        .next_after(occurrence, today)
+        .filter(|date| validate::is_supported_date(*date));
+    let Some(next_date) = next_date else {
         return Ok(());
     };
     let next = NewTask {
@@ -425,7 +428,8 @@ async fn create_next_occurrence(
         scheduled_date: Some(next_date),
         deadline: task
             .deadline
-            .and_then(|deadline| next_date.checked_add(deadline - occurrence)),
+            .and_then(|deadline| next_date.checked_add(deadline - occurrence))
+            .filter(|date| validate::is_supported_date(*date)),
         recurrence: Some(Json(rule.clone())),
     };
     let next_id = insert(connection, owner_id, next, now).await?;
