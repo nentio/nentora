@@ -1,6 +1,5 @@
 import { useState, type ReactNode, type SyntheticEvent } from 'react'
 import {
-  closestCenter,
   DndContext,
   DragOverlay,
   MouseSensor,
@@ -18,8 +17,7 @@ import { cn } from 'cn'
 const detectCollision: CollisionDetection = (args) => {
   const underPointer = pointerWithin(args)
   const entry = underPointer.find((collision) => typeof collision.id === 'number')
-  if (entry) return [entry]
-  return underPointer.length > 0 ? underPointer : closestCenter(args)
+  return entry ? [entry] : underPointer
 }
 
 interface DragAreaProps {

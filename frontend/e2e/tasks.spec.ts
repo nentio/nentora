@@ -245,3 +245,16 @@ test('ignores shortcuts while asking before deleting', async ({ page, member }) 
   await expect(page.getByRole('alertdialog')).toBeHidden()
   await expect(page.getByLabel('Task title')).toHaveCount(0)
 })
+
+test('leaves a task alone when it is dropped outside every list', async ({ page, member }) => {
+  expect(member).toBeTruthy()
+  for (const title of ['Alpha', 'Beta', 'Gamma']) await addWithKeyboard(page, title)
+  const changes: string[] = []
+  page.on('request', (request) => {
+    if (/\/tasks\/\d+/.test(request.url()) && request.method() !== 'GET') changes.push(request.url())
+  })
+  await drag(page, row(page, 'Alpha'), page.getByRole('button', { name: `Account of ${member}` }))
+  await addWithKeyboard(page, 'Delta')
+  await expect(page.locator('[data-row]')).toHaveText([/Alpha/, /Beta/, /Gamma/, /Delta/])
+  expect(changes).toEqual([])
+})
