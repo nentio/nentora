@@ -1,13 +1,10 @@
-use std::{
-    io::{IsTerminal, Read},
-    net::SocketAddr,
-};
+use std::net::SocketAddr;
 
-use anyhow::{Context, bail};
+use anyhow::Context;
 use clap::{Parser, Subcommand};
 use nentora::{
     api::{self, AppState},
-    config::{Config, DatabaseArgs, ServeArgs},
+    config::{Config, ServeArgs},
     db, users,
 };
 use tokio::{
@@ -19,8 +16,6 @@ use tracing_subscriber::EnvFilter;
 #[derive(Parser)]
 #[command(version, about = "Nentora, the planning space of Nentio Lab")]
 struct Cli {
-    #[command(flatten)]
-    database: DatabaseArgs,
     #[command(subcommand)]
     command: Command,
 }
@@ -29,13 +24,6 @@ struct Cli {
 enum Command {
     #[command(about = "Run the web server")]
     Serve(ServeArgs),
-    #[command(about = "Create an administrator; the password is prompted for or read from stdin")]
-    CreateAdmin {
-        #[arg(long)]
-        username: String,
-        #[arg(long)]
-        display_name: String,
-    },
     #[command(about = "Print the OpenAPI document")]
     Openapi,
 }
@@ -44,17 +32,7 @@ enum Command {
 async fn main() -> anyhow::Result<()> {
     let cli = Cli::parse();
     match cli.command {
-        Command::Serve(args) => serve(cli.database, args).await,
-        Command::CreateAdmin {
-            username,
-            display_name,
-        } => {
-            let password = read_password()?;
-            let pool = db::connect(&cli.database.database).await?;
-            users::create_admin(&pool, &username, &display_name, &password).await?;
-            println!("Created administrator {username}.");
-            Ok(())
-        }
+        Command::Serve(args) => serve(args).await,
         Command::Openapi => {
             print!("{}", api::openapi_json()?);
             Ok(())
@@ -62,7 +40,7 @@ async fn main() -> anyhow::Result<()> {
     }
 }
 
-async fn serve(database: DatabaseArgs, args: ServeArgs) -> anyhow::Result<()> {
+async fn serve(args: ServeArgs) -> anyhow::Result<()> {
     tracing_subscriber::fmt()
         .with_env_filter(
             EnvFilter::try_from_env("NENTORA_LOG").unwrap_or_else(|_| "info,sqlx=warn".into()),
@@ -72,7 +50,17 @@ async fn serve(database: DatabaseArgs, args: ServeArgs) -> anyhow::Result<()> {
     if !config.secure_cookies {
         tracing::warn!("the public URL uses http; use https for anything but local development");
     }
-    let pool = db::connect(&database.database).await?;
+    let pool = db::connect(&args.database).await?;
+    if let (Some(username), Some(password)) = (&args.admin_username, &args.admin_password) {
+        users::ensure_admin(&pool, username, password)
+            .await
+            .context("could not create the configured administrator")?;
+    }
+    if !users::has_active_admin(&pool).await? {
+        tracing::warn!(
+            "nobody can sign in yet; set NENTORA_ADMIN_USERNAME and NENTORA_ADMIN_PASSWORD"
+        );
+    }
     let listener = TcpListener::bind(args.listen)
         .await
         .with_context(|| format!("could not listen on {}", args.listen))?;
@@ -94,17 +82,4 @@ async fn shutdown_signal() {
         _ = terminate.recv() => {}
         _ = tokio::signal::ctrl_c() => {}
     }
-}
-
-fn read_password() -> anyhow::Result<String> {
-    if std::io::stdin().is_terminal() {
-        let password = rpassword::prompt_password("Password: ")?;
-        if rpassword::prompt_password("Repeat password: ")? != password {
-            bail!("the passwords do not match");
-        }
-        return Ok(password);
-    }
-    let mut password = String::new();
-    std::io::stdin().read_to_string(&mut password)?;
-    Ok(password.trim_end_matches(['\r', '\n']).to_owned())
 }

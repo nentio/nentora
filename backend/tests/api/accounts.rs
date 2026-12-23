@@ -1,7 +1,50 @@
 use axum::http::StatusCode;
+use nentora::users;
 use serde_json::json;
 
-use crate::support::{MEMBER_PASSWORD, TestApp};
+use crate::support::{ADMIN_PASSWORD, MEMBER_PASSWORD, TestApp};
+
+#[tokio::test]
+async fn configured_administrator_is_created_once() {
+    let app = TestApp::new().await;
+    users::ensure_admin(&app.pool, "Grace", "long winter evening")
+        .await
+        .unwrap();
+    users::ensure_admin(&app.pool, "grace", "another long password")
+        .await
+        .unwrap();
+    let profile = app
+        .login("grace", "long winter evening")
+        .await
+        .get("/me")
+        .await;
+    assert_eq!(profile.body["display_name"], "Grace");
+    assert_eq!(profile.body["role"], "admin");
+    assert_eq!(profile.body["must_change_password"], false);
+}
+
+#[tokio::test]
+async fn configured_administrator_never_changes_an_existing_account() {
+    let app = TestApp::new().await;
+    app.member("mira").await;
+    users::ensure_admin(&app.pool, "mira", ADMIN_PASSWORD)
+        .await
+        .unwrap();
+    let profile = app.login("mira", MEMBER_PASSWORD).await.get("/me").await;
+    assert_eq!(profile.body["role"], "member");
+}
+
+#[tokio::test]
+async fn configured_administrator_needs_valid_credentials() {
+    let app = TestApp::new().await;
+    for (username, password) in [("grace", "short"), ("", ADMIN_PASSWORD)] {
+        assert!(
+            users::ensure_admin(&app.pool, username, password)
+                .await
+                .is_err()
+        );
+    }
+}
 
 #[tokio::test]
 async fn members_cannot_reach_administration() {

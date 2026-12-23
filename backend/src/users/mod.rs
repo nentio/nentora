@@ -7,7 +7,7 @@ use utoipa_axum::{router::OpenApiRouter, routes};
 use crate::api::AppState;
 
 pub use model::{Profile, Role};
-pub use service::{create_admin, profile};
+pub use service::{ensure_admin, has_active_admin, profile};
 
 pub fn routes() -> OpenApiRouter<AppState> {
     OpenApiRouter::new()

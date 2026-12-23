@@ -13,11 +13,10 @@ You need Rust 1.99, Node.js 24, and pnpm 12.
 
 ```sh
 pnpm install
-cargo run --manifest-path backend/Cargo.toml -- create-admin --username ada --display-name "Ada"
-pnpm dev
+NENTORA_ADMIN_USERNAME=ada NENTORA_ADMIN_PASSWORD='<password>' pnpm dev
 ```
 
-Open http://localhost:5173. The development database is `data/nentora.db`.
+Open http://localhost:5173 and sign in. The administrator is stored in the database, so later runs only need `pnpm dev`. The development database is `data/nentora.db`.
 
 | Command | Purpose |
 | --- | --- |
@@ -37,8 +36,11 @@ Open http://localhost:5173. The development database is `data/nentora.db`.
 
 ```sh
 docker build -t nentora .
-docker run --rm -it -v nentora:/data nentora create-admin --username ada --display-name "Ada"
-docker run -d -p 8080:8080 -v nentora:/data -e NENTORA_PUBLIC_URL=https://nentora.example.com nentora
+docker run -d -p 8080:8080 -v nentora:/data \
+  -e NENTORA_PUBLIC_URL=https://nentora.example.com \
+  -e NENTORA_ADMIN_USERNAME=ada \
+  -e NENTORA_ADMIN_PASSWORD='<password>' \
+  nentora
 ```
 
 Put a reverse proxy that terminates TLS in front of it. `GET /healthz` reports whether the application and its database respond.
@@ -46,6 +48,8 @@ Put a reverse proxy that terminates TLS in front of it. `GET /healthz` reports w
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `NENTORA_PUBLIC_URL` | `http://localhost:8080` | Origin that users open. With `https`, cookies are `Secure` and HSTS is sent. Requests that change data must come from this origin. |
+| `NENTORA_ADMIN_USERNAME` | | Administrator to create at startup. If the username exists, that account is left unchanged. |
+| `NENTORA_ADMIN_PASSWORD` | | Password for that administrator, 12 to 128 characters and without the username. Set both variables or neither. |
 | `NENTORA_LISTEN` | `127.0.0.1:8080` | Listen address; `0.0.0.0:8080` in the container |
 | `NENTORA_DATABASE` | `data/nentora.db` | Database file; `/data/nentora.db` in the container |
 | `NENTORA_TRUST_PROXY` | `false` | Set to `true` behind a reverse proxy so that rate limits use the last `X-Forwarded-For` address. Leave it off when clients connect directly. |
@@ -63,4 +67,4 @@ The database holds password hashes and two-factor secrets. Protect it and its ba
 
 ### Accounts
 
-There is no registration. Administrators create accounts and pass on a temporary password that must be replaced at first sign-in. They can also reset passwords and turn off two-factor authentication for someone who lost access. If every administrator is locked out, run `create-admin` again with a new username.
+There is no registration. The first administrator comes from `NENTORA_ADMIN_USERNAME` and `NENTORA_ADMIN_PASSWORD`. Once it exists, change its password in Settings; changing the variable has no effect, and both can be removed. Administrators create further accounts and pass on a temporary password that must be replaced at first sign-in. They can also reset passwords and turn off two-factor authentication for someone who lost access. If every administrator is locked out, restart with both variables set and a new username.

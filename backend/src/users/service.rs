@@ -113,29 +113,39 @@ fn username(value: &str) -> ApiResult<String> {
     Ok(value)
 }
 
-pub async fn create_admin(
-    pool: &SqlitePool,
-    name: &str,
-    display_name: &str,
-    password: &str,
-) -> anyhow::Result<()> {
+pub async fn ensure_admin(pool: &SqlitePool, name: &str, password: &str) -> anyhow::Result<()> {
+    let display_name = name.trim();
     let name = username(name)?;
-    let display_name =
-        validate::required_text("display_name", display_name, validate::NAME_LENGTH)?;
+    let exists: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM users WHERE username = ?)")
+        .bind(&name)
+        .fetch_one(pool)
+        .await?;
+    if exists {
+        return Ok(());
+    }
     password::check_strength("password", password, &name)?;
     let password_hash = Hasher::default().hash(password.to_owned()).await?;
     insert(
         pool,
         NewUser {
             username: &name,
-            display_name: &display_name,
+            display_name,
             role: Role::Admin,
             password_hash,
             must_change_password: false,
         },
     )
     .await?;
+    tracing::info!("created the configured administrator");
     Ok(())
+}
+
+pub async fn has_active_admin(executor: impl SqliteExecutor<'_>) -> ApiResult<bool> {
+    Ok(sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM users WHERE role = 'admin' AND disabled_at IS NULL)",
+    )
+    .fetch_one(executor)
+    .await?)
 }
 
 pub async fn create_account(
@@ -182,12 +192,7 @@ pub async fn update_account(
         .bind(id)
         .execute(&mut *transaction)
         .await?;
-    let active_admins: i64 = sqlx::query_scalar(
-        "SELECT count(*) FROM users WHERE role = 'admin' AND disabled_at IS NULL",
-    )
-    .fetch_one(&mut *transaction)
-    .await?;
-    if active_admins == 0 {
+    if !has_active_admin(&mut *transaction).await? {
         return Err(ApiError::Conflict(
             "Nentora needs at least one active administrator.",
         ));

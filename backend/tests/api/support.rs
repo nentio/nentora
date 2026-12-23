@@ -45,7 +45,7 @@ impl TestApp {
         let pool = db::connect(&directory.path().join("test.db"))
             .await
             .unwrap();
-        users::create_admin(&pool, "ada", "Ada", ADMIN_PASSWORD)
+        users::ensure_admin(&pool, "ada", ADMIN_PASSWORD)
             .await
             .unwrap();
         let config = Config::new(origin, trust_proxy).unwrap();

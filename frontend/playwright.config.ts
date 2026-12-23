@@ -9,8 +9,6 @@ const ORIGIN = `http://localhost:${PORT}`
 
 process.env.E2E_DATABASE ??= join(mkdtempSync(join(tmpdir(), 'nentora-e2e-')), 'nentora.db')
 
-const binary = 'cargo run --quiet --manifest-path ../backend/Cargo.toml --'
-
 export default defineConfig({
   testDir: 'e2e',
   outputDir: '../test-results',
@@ -19,7 +17,7 @@ export default defineConfig({
   timeout: 30_000,
   use: { baseURL: ORIGIN, channel: 'chrome', viewport: { width: 1280, height: 800 }, trace: 'retain-on-failure' },
   webServer: {
-    command: `printf '%s' '${ADMIN.password}' | ${binary} create-admin --username ${ADMIN.username} --display-name Ada && ${binary} serve`,
+    command: 'cargo run --quiet --manifest-path ../backend/Cargo.toml -- serve',
     url: `${ORIGIN}/healthz`,
     timeout: 180_000,
     env: {
@@ -27,6 +25,8 @@ export default defineConfig({
       NENTORA_LISTEN: `127.0.0.1:${PORT}`,
       NENTORA_PUBLIC_URL: ORIGIN,
       NENTORA_TRUST_PROXY: 'true',
+      NENTORA_ADMIN_USERNAME: ADMIN.username,
+      NENTORA_ADMIN_PASSWORD: ADMIN.password,
       NENTORA_LOG: 'warn',
     },
   },

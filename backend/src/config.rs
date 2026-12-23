@@ -3,8 +3,16 @@ use std::{net::SocketAddr, path::PathBuf};
 use anyhow::{Context, bail};
 use axum::http::Uri;
 
-#[derive(clap::Args, Clone, Debug)]
+#[derive(clap::Args)]
 pub struct ServeArgs {
+    #[arg(
+        long,
+        env = "NENTORA_DATABASE",
+        default_value = "data/nentora.db",
+        help = "Path of the SQLite database file"
+    )]
+    pub database: PathBuf,
+
     #[arg(
         long,
         env = "NENTORA_LISTEN",
@@ -28,18 +36,23 @@ pub struct ServeArgs {
         help = "Take the client address from the last X-Forwarded-For entry"
     )]
     pub trust_proxy: bool,
-}
 
-#[derive(clap::Args, Clone, Debug)]
-pub struct DatabaseArgs {
     #[arg(
         long,
-        env = "NENTORA_DATABASE",
-        default_value = "data/nentora.db",
-        global = true,
-        help = "Path of the SQLite database file"
+        env = "NENTORA_ADMIN_USERNAME",
+        requires = "admin_password",
+        help = "Administrator to create at startup unless the username exists"
     )]
-    pub database: PathBuf,
+    pub admin_username: Option<String>,
+
+    #[arg(
+        long,
+        env = "NENTORA_ADMIN_PASSWORD",
+        hide_env_values = true,
+        requires = "admin_username",
+        help = "Password of the administrator created at startup"
+    )]
+    pub admin_password: Option<String>,
 }
 
 #[derive(Clone, Debug)]
