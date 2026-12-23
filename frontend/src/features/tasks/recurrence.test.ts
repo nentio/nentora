@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { describeRecurrence, recurrenceFrom } from './recurrence'
+import { describeRecurrence, recurrenceFrom, withCalendarDayOf } from './recurrence'
 
 describe('recurrence', () => {
   it('derives rules from the scheduled date', () => {
@@ -10,6 +10,28 @@ describe('recurrence', () => {
       month: 12,
       day: 23,
     })
+  })
+
+  it('keeps the calendar day of a rule that is edited on a moved occurrence', () => {
+    const monthly = recurrenceFrom('monthly', 2, '2027-02-28')
+    expect(withCalendarDayOf({ frequency: 'monthly', interval: 1, day: 31 }, monthly)).toEqual({
+      frequency: 'monthly',
+      interval: 2,
+      day: 31,
+    })
+    const yearly = recurrenceFrom('yearly', 2, '2027-03-02')
+    expect(withCalendarDayOf({ frequency: 'yearly', interval: 1, month: 2, day: 29 }, yearly)).toEqual({
+      frequency: 'yearly',
+      interval: 2,
+      month: 2,
+      day: 29,
+    })
+  })
+
+  it('takes the calendar day of the new rule when the frequency changes', () => {
+    const monthly = recurrenceFrom('monthly', 1, '2027-02-28')
+    expect(withCalendarDayOf({ frequency: 'daily', interval: 1 }, monthly)).toEqual(monthly)
+    expect(withCalendarDayOf(null, monthly)).toEqual(monthly)
   })
 
   it('describes rules in plain words', () => {

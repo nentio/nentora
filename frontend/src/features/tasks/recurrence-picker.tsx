@@ -8,7 +8,14 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useToday } from '@/lib/use-today'
 import type { IsoDate } from '@/lib/dates'
 import type { Recurrence } from './api'
-import { describeRecurrence, isoWeekday, recurrenceFrom, WEEKDAYS, type Frequency } from './recurrence'
+import {
+  describeRecurrence,
+  isoWeekday,
+  recurrenceFrom,
+  WEEKDAYS,
+  withCalendarDayOf,
+  type Frequency,
+} from './recurrence'
 
 const MAX_INTERVAL = 365
 
@@ -117,7 +124,7 @@ function CustomRule({ value, anchor, onApply }: CustomRuleProps) {
       className="grid gap-3 p-2"
       onSubmit={(event) => {
         event.preventDefault()
-        if (valid) onApply(recurrenceFrom(frequency, count, anchor, weekdays))
+        if (valid) onApply(withCalendarDayOf(value, recurrenceFrom(frequency, count, anchor, weekdays)))
       }}
     >
       <div className="flex items-center gap-2 text-sm">

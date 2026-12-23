@@ -32,6 +32,14 @@ export function recurrenceFrom(
   }
 }
 
+export function withCalendarDayOf(current: Recurrence | null, rule: Recurrence): Recurrence {
+  if (current?.frequency === 'monthly' && rule.frequency === 'monthly') return { ...rule, day: current.day }
+  if (current?.frequency === 'yearly' && rule.frequency === 'yearly') {
+    return { ...rule, month: current.month, day: current.day }
+  }
+  return rule
+}
+
 function ordinal(day: number): string {
   const suffixes: Record<string, string> = { one: 'st', two: 'nd', few: 'rd', other: 'th' }
   return `${day}${suffixes[new Intl.PluralRules('en', { type: 'ordinal' }).select(day)]}`
