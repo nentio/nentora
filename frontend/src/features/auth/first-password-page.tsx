@@ -16,7 +16,7 @@ export function FirstPasswordPage() {
       <PasswordForm
         currentLabel="Temporary password"
         submitLabel="Save password"
-        onChanged={() => navigate({ to: '/settings' })}
+        onChanged={() => navigate({ to: '/today' })}
       />
       <Button variant="ghost" className="mt-3 -ml-3" onClick={() => logout.mutate()}>
         Sign out

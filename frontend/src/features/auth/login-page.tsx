@@ -22,7 +22,7 @@ export function LoginPage() {
     login.mutate(
       { username, password, code: needsCode ? code : null },
       {
-        onSuccess: () => router.history.push(redirect ?? '/settings'),
+        onSuccess: () => router.history.push(redirect ?? '/today'),
         onError: (error) => {
           if (error instanceof ApiError && error.code === 'mfa_required') setNeedsCode(true)
         },

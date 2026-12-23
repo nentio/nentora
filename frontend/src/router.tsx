@@ -7,7 +7,18 @@ import { FirstPasswordPage } from '@/features/auth/first-password-page'
 import { LoginPage } from '@/features/auth/login-page'
 import { profileQuery } from '@/features/auth/session'
 import { SettingsPage } from '@/features/settings/settings-page'
+import { completedHistoryQuery, openTasksQuery } from '@/features/tasks/api'
+import { CompletedPage } from '@/features/tasks/completed-page'
+import { InboxPage } from '@/features/tasks/inbox-page'
+import { TasksLayout } from '@/features/tasks/tasks-layout'
+import { TodayPage } from '@/features/tasks/today-page'
+import { UpcomingPage } from '@/features/tasks/upcoming-page'
 import { ApiError } from '@/lib/api/client'
+
+function positiveInteger(value: unknown): number | undefined {
+  const number = Number(value)
+  return Number.isSafeInteger(number) && number > 0 ? number : undefined
+}
 
 function localPath(value: unknown): string | undefined {
   return typeof value === 'string' && /^\/(?![/\\])/.test(value) ? value : undefined
@@ -19,7 +30,7 @@ const indexRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/',
   beforeLoad: () => {
-    throw redirect({ to: '/settings' })
+    throw redirect({ to: '/today' })
   },
 })
 
@@ -58,12 +69,30 @@ const appRoute = createRoute({
   },
 })
 
+const tasksRoute = createRoute({
+  getParentRoute: () => appRoute,
+  id: 'tasks',
+  validateSearch: (search): { task?: number } => ({ task: positiveInteger(search.task) }),
+  loader: ({ context }) => context.queryClient.ensureQueryData(openTasksQuery),
+  component: TasksLayout,
+})
+
+const inboxRoute = createRoute({ getParentRoute: () => tasksRoute, path: '/inbox', component: InboxPage })
+const todayRoute = createRoute({ getParentRoute: () => tasksRoute, path: '/today', component: TodayPage })
+const upcomingRoute = createRoute({ getParentRoute: () => tasksRoute, path: '/upcoming', component: UpcomingPage })
+const completedRoute = createRoute({
+  getParentRoute: () => tasksRoute,
+  path: '/completed',
+  loader: ({ context }) => context.queryClient.ensureInfiniteQueryData(completedHistoryQuery),
+  component: CompletedPage,
+})
+
 const settingsRoute = createRoute({ getParentRoute: () => appRoute, path: '/settings', component: SettingsPage })
 const administrationRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/administration',
   beforeLoad: ({ context }) => {
-    if (context.profile.role !== 'admin') throw redirect({ to: '/settings' })
+    if (context.profile.role !== 'admin') throw redirect({ to: '/today' })
   },
   loader: ({ context }) => context.queryClient.ensureQueryData(accountsQuery),
   component: AccountsPage,
@@ -73,7 +102,11 @@ const routeTree = rootRoute.addChildren([
   indexRoute,
   loginRoute,
   firstPasswordRoute,
-  appRoute.addChildren([settingsRoute, administrationRoute]),
+  appRoute.addChildren([
+    tasksRoute.addChildren([inboxRoute, todayRoute, upcomingRoute, completedRoute]),
+    settingsRoute,
+    administrationRoute,
+  ]),
 ])
 
 export function createAppRouter(queryClient: QueryClient) {
