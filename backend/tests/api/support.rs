@@ -160,3 +160,12 @@ impl Client<'_> {
         self.send(Method::DELETE, path, Some(payload)).await
     }
 }
+
+pub fn titles(tasks: &Value) -> Vec<&str> {
+    tasks
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|entry| entry["title"].as_str().unwrap())
+        .collect()
+}

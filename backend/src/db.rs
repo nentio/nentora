@@ -36,3 +36,24 @@ pub async fn connect(path: &Path) -> anyhow::Result<SqlitePool> {
 pub async fn begin_write(pool: &SqlitePool) -> sqlx::Result<Transaction<'static, Sqlite>> {
     pool.begin_with("BEGIN IMMEDIATE").await
 }
+
+pub fn insert_after(mut order: Vec<i64>, id: i64, after_id: Option<i64>) -> Option<Vec<i64>> {
+    let index = match after_id {
+        Some(after_id) => 1 + order.iter().position(|other| *other == after_id)?,
+        None => 0,
+    };
+    order.insert(index, id);
+    Some(order)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn inserts_relative_to_a_neighbour() {
+        assert_eq!(insert_after(vec![1, 2], 3, None), Some(vec![3, 1, 2]));
+        assert_eq!(insert_after(vec![1, 2], 3, Some(1)), Some(vec![1, 3, 2]));
+        assert_eq!(insert_after(vec![1, 2], 3, Some(9)), None);
+    }
+}

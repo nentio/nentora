@@ -1,6 +1,10 @@
+use chrono::{Datelike, NaiveDate};
+
 use crate::error::{ApiError, ApiResult};
 
 pub const NAME_LENGTH: usize = 120;
+pub const TITLE_LENGTH: usize = 300;
+pub const DESCRIPTION_LENGTH: usize = 20_000;
 
 pub fn required_text(field: &'static str, value: &str, max: usize) -> ApiResult<String> {
     let value = value.trim();
@@ -18,4 +22,14 @@ pub fn optional_text(field: &'static str, value: &str, max: usize) -> ApiResult<
         ));
     }
     Ok(value.trim_end().to_owned())
+}
+
+pub fn date(field: &'static str, value: Option<NaiveDate>) -> ApiResult<Option<NaiveDate>> {
+    match value {
+        Some(date) if !(1970..=2200).contains(&date.year()) => Err(ApiError::validation(
+            field,
+            "Choose a date between 1970 and 2200.",
+        )),
+        _ => Ok(value),
+    }
 }

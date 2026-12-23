@@ -6,5 +6,6 @@ pub mod db;
 mod error;
 mod extract;
 mod security;
+mod tasks;
 pub mod users;
 mod validate;
