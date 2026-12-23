@@ -64,7 +64,20 @@ pub async fn login(
         state.limiter.clear(&mfa_key);
     }
     state.limiter.clear(&account_from_address);
-    let token = session::create(&state.db, account.id, user_agent).await?;
+    let mut transaction = db::begin_write(&state.db).await?;
+    let unchanged: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM users
+         WHERE id = ? AND password_hash = ? AND disabled_at IS NULL)",
+    )
+    .bind(account.id)
+    .bind(account.password_hash)
+    .fetch_one(&mut *transaction)
+    .await?;
+    if !unchanged {
+        return Err(ApiError::InvalidCredentials);
+    }
+    let token = session::create(&mut transaction, account.id, user_agent).await?;
+    transaction.commit().await?;
     Ok((account.id, token))
 }
 

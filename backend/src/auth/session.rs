@@ -2,7 +2,7 @@ use axum_extra::extract::cookie::{Cookie, CookieJar, SameSite};
 use rand::{TryRng, rngs::SysRng};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
-use sqlx::{FromRow, SqliteExecutor, SqlitePool};
+use sqlx::{FromRow, SqliteConnection, SqliteExecutor, SqlitePool};
 use time::{Duration, OffsetDateTime};
 use utoipa::ToSchema;
 
@@ -65,7 +65,11 @@ fn hash_token(token: &str) -> Vec<u8> {
     Sha256::digest(token.as_bytes()).to_vec()
 }
 
-pub async fn create(pool: &SqlitePool, user_id: i64, user_agent: &str) -> ApiResult<String> {
+pub async fn create(
+    connection: &mut SqliteConnection,
+    user_id: i64,
+    user_agent: &str,
+) -> ApiResult<String> {
     let mut bytes = [0_u8; 32];
     SysRng
         .try_fill_bytes(&mut bytes)
@@ -76,7 +80,7 @@ pub async fn create(pool: &SqlitePool, user_id: i64, user_agent: &str) -> ApiRes
     sqlx::query("DELETE FROM sessions WHERE expires_at <= ? OR last_seen_at <= ?")
         .bind(Timestamp(now))
         .bind(Timestamp(now - IDLE_LIFETIME))
-        .execute(pool)
+        .execute(&mut *connection)
         .await?;
     sqlx::query(
         "INSERT INTO sessions (token_hash, user_id, user_agent, created_at, last_seen_at, expires_at)
@@ -88,7 +92,7 @@ pub async fn create(pool: &SqlitePool, user_id: i64, user_agent: &str) -> ApiRes
     .bind(Timestamp(now))
     .bind(Timestamp(now))
     .bind(Timestamp(now + ABSOLUTE_LIFETIME))
-    .execute(pool)
+    .execute(connection)
     .await?;
     Ok(token)
 }

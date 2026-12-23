@@ -1,4 +1,4 @@
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use axum::{
     body::Body,
@@ -201,6 +201,31 @@ async fn changing_the_password_signs_out_other_sessions() {
     assert_eq!(changed.status, StatusCode::NO_CONTENT);
     assert_eq!(other.get("/me").await.status, StatusCode::UNAUTHORIZED);
     assert_eq!(client.get("/me").await.status, StatusCode::OK);
+}
+
+#[tokio::test]
+async fn a_login_in_progress_fails_when_the_account_changes() {
+    for change in [
+        "UPDATE users SET password_hash = (SELECT password_hash FROM users WHERE username = 'mira')
+         WHERE username = 'ada'",
+        "UPDATE users SET disabled_at = '2026-01-01T00:00:00+00:00' WHERE username = 'ada'",
+    ] {
+        let app = TestApp::new().await;
+        app.member("mira").await;
+        let mut transaction = app.pool.begin_with("BEGIN IMMEDIATE").await.unwrap();
+        sqlx::query(change)
+            .execute(&mut *transaction)
+            .await
+            .unwrap();
+        let login = app.login_response(json!({ "username": "ada", "password": ADMIN_PASSWORD }));
+        let commit = async {
+            tokio::time::sleep(Duration::from_millis(500)).await;
+            transaction.commit().await.unwrap();
+        };
+        let (response, ()) = tokio::join!(login, commit);
+        assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+        assert!(!response.headers().contains_key(header::SET_COOKIE));
+    }
 }
 
 fn code(secret: &str, step_offset: u64) -> String {
