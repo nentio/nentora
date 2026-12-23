@@ -3,10 +3,22 @@
   "version": "0.0.0",
   "description": "Nentio Lab Project & Personal Management Tool (NLPPML)",
   "private": true,
+  "scripts": {
+    "prepare": "husky",
+    "dev": "pnpm run \"/^dev:/\"",
+    "dev:backend": "cargo run --manifest-path backend/Cargo.toml -- serve",
+    "dev:frontend": "pnpm --filter nentora-frontend dev",
+    "build": "pnpm --filter nentora-frontend build && cargo build --release --manifest-path backend/Cargo.toml",
+    "generate:api": "cargo run --quiet --manifest-path backend/Cargo.toml -- openapi > backend/openapi.json && pnpm --filter nentora-frontend generate:api",
+    "lint": "pnpm run \"/^lint:/\"",
+    "lint:backend": "cargo fmt --check --manifest-path backend/Cargo.toml && cargo clippy --all-targets --manifest-path backend/Cargo.toml -- -D warnings",
+    "lint:frontend": "pnpm --filter nentora-frontend lint",
+    "test": "pnpm run \"/^test:/\"",
+    "test:backend": "cargo test --manifest-path backend/Cargo.toml",
+    "test:frontend": "pnpm --filter nentora-frontend test",
+    "e2e": "pnpm --filter nentora-frontend build && pnpm --filter nentora-frontend e2e"
+  },
   "devDependencies": {
     "husky": "^9.1.7"
-  },
-  "scripts": {
-    "prepare": "husky"
   }
 }
