@@ -233,3 +233,15 @@ test('stops showing a completed task that was deleted from its row', async ({ pa
   await expect(row(page, 'Finished')).toBeHidden()
   await expect(panel.getByLabel('Title', { exact: true })).toBeHidden()
 })
+
+test('ignores shortcuts while asking before deleting', async ({ page, member }) => {
+  expect(member).toBeTruthy()
+  await addWithKeyboard(page, 'Someday')
+  await row(page, 'Someday').focus()
+  await page.keyboard.press('Delete')
+  await expect(page.getByRole('alertdialog')).toBeVisible()
+  await page.keyboard.press('n')
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('alertdialog')).toBeHidden()
+  await expect(page.getByLabel('Task title')).toHaveCount(0)
+})

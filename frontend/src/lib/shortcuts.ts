@@ -18,7 +18,9 @@ export function isTyping(target: EventTarget | null) {
 function isInsideOverlay(target: EventTarget | null) {
   return (
     target instanceof HTMLElement &&
-    target.closest('[role="dialog"][data-state="open"], [role="menu"], [role="listbox"]') !== null
+    target.closest(
+      '[role="dialog"][data-state="open"], [role="alertdialog"], [role="menu"], [role="listbox"]',
+    ) !== null
   )
 }
 
