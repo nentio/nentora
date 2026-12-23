@@ -1,6 +1,5 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
-@import '@fontsource-variable/schibsted-grotesk';
 
 @custom-variant dark (&:is(.dark *));
 
@@ -51,7 +50,6 @@
 }
 
 @theme inline {
-  --font-sans: 'Schibsted Grotesk Variable', system-ui, sans-serif;
   --color-background: var(--background);
   --color-sidebar: var(--sidebar);
   --color-popover: var(--popover);
