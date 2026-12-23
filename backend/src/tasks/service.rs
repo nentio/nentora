@@ -468,9 +468,14 @@ pub async fn reopen(pool: &SqlitePool, owner_id: i64, id: i64) -> ApiResult<Task
         touch(&mut transaction, parent_id).await?;
     }
     if let Some(completed_at) = task.completed_at {
-        let continues_series = task.next_occurrence_id.is_none()
-            || withdraw_untouched_occurrence(&mut transaction, owner_id, task.next_occurrence_id)
-                .await?;
+        let continues_series = task.recurrence.is_some()
+            && (task.next_occurrence_id.is_none()
+                || withdraw_untouched_occurrence(
+                    &mut transaction,
+                    owner_id,
+                    task.next_occurrence_id,
+                )
+                .await?);
         sqlx::query(
             "UPDATE personal_tasks SET completed_at = NULL, updated_at = ?1
              WHERE (id = ?2 OR (parent_id = ?2 AND completed_at = ?3)) AND owner_id = ?4",

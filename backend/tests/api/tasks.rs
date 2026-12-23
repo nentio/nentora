@@ -223,6 +223,34 @@ async fn undoing_a_recurring_completion_leaves_no_duplicate() {
 }
 
 #[tokio::test]
+async fn reopening_a_task_that_left_its_series_keeps_the_next_occurrence() {
+    let app = TestApp::new().await;
+    let client = app.admin().await;
+    let id = create(
+        &client,
+        json!({
+            "title": "Review", "scheduled_date": today(),
+            "recurrence": { "frequency": "weekly", "interval": 1, "weekdays": [1] }
+        }),
+    )
+    .await;
+    complete(&client, id).await;
+    let next = client.get("/tasks").await.body[0]["id"].clone();
+    client
+        .patch(
+            &format!("/tasks/{id}"),
+            json!({ "scheduled_date": null, "recurrence": null }),
+        )
+        .await;
+    let reopened = client.post_empty(&format!("/tasks/{id}/reopen")).await;
+    assert_eq!(reopened.status, StatusCode::OK);
+
+    let kept = client.get(&format!("/tasks/{next}")).await;
+    assert_eq!(kept.status, StatusCode::OK);
+    assert!(kept.body["recurrence"].is_object());
+}
+
+#[tokio::test]
 async fn postponing_one_occurrence_keeps_the_series_on_schedule() {
     let app = TestApp::new().await;
     let client = app.admin().await;
