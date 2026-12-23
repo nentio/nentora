@@ -277,3 +277,14 @@ test('keeps the list in place when a task is opened after jumping to a day', asy
   await page.waitForTimeout(300)
   await expect(row(page, 'Day 40.')).toBeInViewport()
 })
+
+test('reports a change that cannot be sent while offline', async ({ page, member, context }) => {
+  expect(member).toBeTruthy()
+  await context.setOffline(true)
+  await page.keyboard.press('n')
+  await page.getByLabel('Task title').fill('Offline')
+  await page.keyboard.press('Enter')
+  await expect(page.getByText('Nentora cannot be reached. Check your connection.')).toBeVisible()
+  await expect(page.getByLabel('Task title')).toHaveValue('Offline')
+  await context.setOffline(false)
+})

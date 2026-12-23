@@ -25,6 +25,7 @@ export function createQueryClient(onLockedOut: (reason: 'signed-out' | 'password
       },
     }),
     defaultOptions: {
+      mutations: { networkMode: 'always' },
       queries: {
         staleTime: 15_000,
         retry: (failures, error) =>
