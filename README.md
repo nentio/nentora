@@ -36,14 +36,15 @@ Open http://localhost:5173 and sign in. The administrator is stored in the datab
 
 ```sh
 docker build -t nentora .
-docker run -d -p 8080:8080 -v nentora:/data \
+docker run -d -p 127.0.0.1:8080:8080 -v nentora:/data \
   -e NENTORA_PUBLIC_URL=https://nentora.example.com \
+  -e NENTORA_TRUST_PROXY=true \
   -e NENTORA_ADMIN_USERNAME=ada \
   -e NENTORA_ADMIN_PASSWORD='<password>' \
   nentora
 ```
 
-Put a reverse proxy that terminates TLS in front of it. `GET /healthz` reports whether the application and its database respond.
+Put a reverse proxy that terminates TLS and sets `X-Forwarded-For` in front of it, and do not expose the port to clients directly. `GET /healthz` reports whether the application and its database respond.
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
