@@ -30,7 +30,8 @@ export function EditableText({
   async function save() {
     if (draft === null) return true
     const next = multiline ? draft.trimEnd() : draft.trim()
-    if (next === value || (!next && required)) return pendingSave.current ?? true
+    if (!next && required) return true
+    if (next === value) return pendingSave.current ?? true
     const attempt = onSave(next).then(
       () => true,
       () => false,

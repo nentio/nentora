@@ -307,6 +307,25 @@ test('keeps typed text when leaving the field during a save that fails', async (
   await expect(description).toHaveValue('A long explanation')
 })
 
+test('brings back the title when it is cleared during a save that fails', async ({ page, member }) => {
+  expect(member).toBeTruthy()
+  await addWithKeyboard(page, 'Draft')
+  await row(page, 'Draft').click()
+  await page.route('**/api/v1/tasks/*', async (route) => {
+    if (route.request().method() !== 'PATCH') return route.continue()
+    await new Promise((resolve) => setTimeout(resolve, 1000))
+    await route.fulfill({ status: 500, json: {} })
+  })
+  const title = page.getByRole('complementary', { name: 'Task details' }).getByRole('textbox', { name: 'Title' })
+  const saving = page.waitForRequest((request) => request.method() === 'PATCH')
+  await title.fill('Renamed')
+  await saving
+  await title.fill('')
+  await title.blur()
+  await expect(page.getByText('The server answered with status 500.')).toBeVisible()
+  await expect(title).toHaveValue('Draft')
+})
+
 test('keeps a new task open when search is requested', async ({ page, member }) => {
   expect(member).toBeTruthy()
   await page.keyboard.press('n')
