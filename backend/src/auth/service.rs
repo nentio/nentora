@@ -54,7 +54,7 @@ pub async fn login(
         return Err(ApiError::InvalidCredentials);
     };
 
-    if let Some(secret) = account.totp_secret {
+    if let Some(secret) = account.totp_secret.clone() {
         let code = credentials.code.ok_or(ApiError::MfaRequired)?;
         let mfa_key = Key::Mfa(account.id);
         state.limiter.record(mfa_key.clone())?;
@@ -67,10 +67,11 @@ pub async fn login(
     let mut transaction = db::begin_write(&state.db).await?;
     let unchanged: bool = sqlx::query_scalar(
         "SELECT EXISTS (SELECT 1 FROM users
-         WHERE id = ? AND password_hash = ? AND disabled_at IS NULL)",
+         WHERE id = ? AND password_hash = ? AND totp_secret IS ? AND disabled_at IS NULL)",
     )
     .bind(account.id)
     .bind(account.password_hash)
+    .bind(&account.totp_secret)
     .fetch_one(&mut *transaction)
     .await?;
     if !unchanged {

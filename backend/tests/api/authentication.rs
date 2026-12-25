@@ -209,6 +209,7 @@ async fn a_login_in_progress_fails_when_the_account_changes() {
         "UPDATE users SET password_hash = (SELECT password_hash FROM users WHERE username = 'mira')
          WHERE username = 'ada'",
         "UPDATE users SET disabled_at = '2026-01-01T00:00:00+00:00' WHERE username = 'ada'",
+        "UPDATE users SET totp_secret = randomblob(20) WHERE username = 'ada'",
     ] {
         let app = TestApp::new().await;
         app.member("mira").await;
