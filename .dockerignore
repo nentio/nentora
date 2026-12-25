@@ -5,3 +5,11 @@ test-results
 **/node_modules
 **/dist
 backend/target
+**/.env
+**/.env.*
+!**/.env.example
+**/*.pem
+**/*.key
+**/*.db
+**/*.db-shm
+**/*.db-wal
