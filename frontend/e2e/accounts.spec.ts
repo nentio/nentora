@@ -51,6 +51,27 @@ test('two-factor sign-in works with a recovery code', async ({ page, member }) =
   await expect(page.getByRole('heading', { name: 'Today', level: 1 })).toBeVisible()
 })
 
+test('turning on two-factor signs out other devices', async ({ page, browser, member }) => {
+  const other = await (await browser.newContext()).newPage()
+  await signIn(other, member, MEMBER_PASSWORD)
+  await expect(other.getByRole('heading', { name: 'Today', level: 1 })).toBeVisible()
+
+  await page.getByRole('link', { name: 'Settings' }).click()
+  await expect(page.getByText('Last active')).toHaveCount(2)
+  await page.getByRole('button', { name: 'Set up two-factor' }).click()
+  await page.getByLabel('Confirm your password').fill(MEMBER_PASSWORD)
+  await page.getByRole('button', { name: 'Continue' }).click()
+  const key = await page.getByRole('paragraph').filter({ has: page.getByLabel('Copy key') }).innerText()
+  await page.getByLabel('Six-digit code').fill(await totp(key.trim()))
+  await page.getByRole('button', { name: 'Turn on two-factor' }).click()
+  await page.getByRole('button', { name: 'I have stored them' }).click()
+  await expect(page.getByText('This device')).toBeVisible()
+  await expect(page.getByText('Last active')).toHaveCount(0)
+
+  await other.reload()
+  await expect(other.getByRole('heading', { name: 'Sign in' })).toBeVisible()
+})
+
 test('returns to the requested page after an expired session', async ({ page, member }) => {
   await page.goto('/projects')
   await expect(page.getByRole('heading', { name: 'Projects', level: 1 })).toBeVisible()

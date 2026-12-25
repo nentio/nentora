@@ -26,3 +26,12 @@ dist-ssr
 data
 test-results
 playwright-report
+
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.db
+*.db-shm
+*.db-wal

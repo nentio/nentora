@@ -5,41 +5,99 @@ on:
     branches: [main]
   pull_request:
 
-permissions:
-  contents: read
-  packages: write
+permissions: {}
 
 concurrency:
   group: docker-image-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  build:
+  checks:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v7
-      - uses: docker/setup-buildx-action@v4
-      - uses: docker/build-push-action@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          context: .
-          load: true
-          tags: nentora
-      - name: Check that the image starts
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 24
+      - name: Install the toolchains
         run: |
-          docker run --detach --name nentora --publish 127.0.0.1:8080:8080 nentora
-          curl --fail --silent --show-error --retry 10 --retry-delay 1 --retry-all-errors http://127.0.0.1:8080/healthz ||
-            { docker logs nentora; exit 1; }
-      - uses: docker/login-action@v4
+          npm install --global pnpm@12.26.0
+          rustup toolchain install 1.99 --profile minimal --component clippy,rustfmt
+          rustup default 1.99
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm lint
+      - run: pnpm test
+      - run: pnpm e2e
+
+  image:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      id: ${{ steps.load.outputs.id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Build the image
+        run: docker build --provenance=false --tag nentora --output type=docker,dest=image.tar .
+      - name: Load the image
+        id: load
+        run: |
+          docker load --input image.tar
+          echo "id=$(docker image inspect --format '{{.Id}}' nentora)" >> "$GITHUB_OUTPUT"
+      - name: Check the image under production restrictions
+        run: .github/check-image.sh nentora
+      - name: Scan the image and the lockfiles
+        run: |
+          trivy() {
+            docker run --rm --volume trivy:/root/.cache --volume "$PWD:/work:ro" --workdir /work \
+              "$(sed -n 's/^FROM //p' .github/trivy/Dockerfile)" "$@"
+          }
+          trivy image --quiet --scanners vuln --input image.tar
+          trivy fs --quiet --scanners vuln .
+          gate=(--quiet --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1)
+          trivy image "${gate[@]}" --input image.tar
+          trivy fs "${gate[@]}" .
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: github.event_name == 'push'
         with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ github.token }}
-      - uses: docker/build-push-action@v7
-        if: github.event_name == 'push'
+          name: image
+          path: image.tar
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    needs: [checks, image]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      packages: write
+    env:
+      IMAGE: ghcr.io/${{ github.repository }}
+      IMAGE_ID: ${{ needs.image.outputs.id }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
-          context: .
-          push: true
-          tags: |
-            ghcr.io/${{ github.repository }}:latest
-            ghcr.io/${{ github.repository }}:${{ github.sha }}
+          name: image
+      - name: Load the tested image
+        run: |
+          docker load --input image.tar
+          test "$(docker image inspect --format '{{.Id}}' nentora)" = "$IMAGE_ID"
+      - name: Sign in to the registry
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<<"$GITHUB_TOKEN"
+      - name: Publish the tested image
+        run: |
+          docker tag nentora "$IMAGE:$GITHUB_SHA"
+          docker push "$IMAGE:$GITHUB_SHA"
+          digest=$(docker buildx imagetools inspect --format '{{.Manifest.Digest}}' "$IMAGE:$GITHUB_SHA")
+          test "$digest" = "$IMAGE_ID"
+          docker tag nentora "$IMAGE:latest"
+          docker push "$IMAGE:latest"
+          echo "Published \`$IMAGE@$digest\`" >> "$GITHUB_STEP_SUMMARY"

@@ -48,7 +48,10 @@ function useMfaChange<Variables, Result>(request: (variables: Variables) => Prom
   return useMutation({
     meta: { showsErrorsInline: true },
     mutationFn: request,
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: profileQuery.queryKey, exact: true }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: profileQuery.queryKey, exact: true })
+      void queryClient.invalidateQueries({ queryKey: sessionsQuery.queryKey })
+    },
   })
 }
 

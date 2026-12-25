@@ -7,7 +7,7 @@ use axum::{
 use serde_json::json;
 use totp_rs::{Builder, Secret};
 
-use crate::support::{ADMIN_PASSWORD, ORIGIN, TestApp, body, session_cookie};
+use crate::support::{ADMIN_PASSWORD, Client, ORIGIN, TestApp, body, session_cookie};
 
 #[tokio::test]
 async fn login_sets_a_hardened_cookie_and_logout_revokes_it() {
@@ -209,6 +209,7 @@ async fn a_login_in_progress_fails_when_the_account_changes() {
         "UPDATE users SET password_hash = (SELECT password_hash FROM users WHERE username = 'mira')
          WHERE username = 'ada'",
         "UPDATE users SET disabled_at = '2026-01-01T00:00:00+00:00' WHERE username = 'ada'",
+        "UPDATE users SET totp_secret = randomblob(20) WHERE username = 'ada'",
     ] {
         let app = TestApp::new().await;
         app.member("mira").await;
@@ -270,6 +271,96 @@ fn code(secret: &str, step_offset: u64) -> String {
         .build()
         .unwrap();
     totp.generate(now + step_offset * 30).to_string()
+}
+
+async fn start_two_factor(client: &Client<'_>) -> String {
+    let setup = client
+        .post("/me/mfa", json!({ "password": ADMIN_PASSWORD }))
+        .await;
+    setup.body["secret"].as_str().unwrap().to_owned()
+}
+
+#[tokio::test]
+async fn changing_two_factor_signs_out_other_sessions() {
+    let app = TestApp::new().await;
+    let other = app.admin().await;
+    let client = app.admin().await;
+    let secret = start_two_factor(&client).await;
+    assert_eq!(other.get("/me").await.status, StatusCode::OK);
+    let enabled = client
+        .post("/me/mfa/enable", json!({ "code": code(&secret, 0) }))
+        .await;
+    assert_eq!(enabled.status, StatusCode::OK);
+    assert_eq!(other.get("/me").await.status, StatusCode::UNAUTHORIZED);
+    assert_eq!(client.get("/me").await.status, StatusCode::OK);
+
+    let login = app
+        .login_response(json!({
+            "username": "ada", "password": ADMIN_PASSWORD, "code": code(&secret, 1)
+        }))
+        .await;
+    assert_eq!(login.status(), StatusCode::OK);
+    let disabled = client
+        .delete_with("/me/mfa", json!({ "password": ADMIN_PASSWORD }))
+        .await;
+    assert_eq!(disabled.status, StatusCode::NO_CONTENT);
+    let remaining = client.get("/me/sessions").await.body;
+    assert_eq!(remaining.as_array().unwrap().len(), 1);
+    assert_eq!(remaining[0]["current"], true);
+}
+
+#[tokio::test]
+async fn a_revoked_session_cannot_finish_a_credential_change() {
+    #[derive(Debug)]
+    enum Change {
+        Password,
+        EnableMfa,
+        DisableMfa,
+        RecoveryCodes,
+    }
+    for change in [
+        Change::Password,
+        Change::EnableMfa,
+        Change::DisableMfa,
+        Change::RecoveryCodes,
+    ] {
+        let app = TestApp::new().await;
+        let client = app.admin().await;
+        let secret = start_two_factor(&client).await;
+        if matches!(change, Change::DisableMfa | Change::RecoveryCodes) {
+            client
+                .post("/me/mfa/enable", json!({ "code": code(&secret, 0) }))
+                .await;
+        }
+        let mut transaction = app.pool.begin_with("BEGIN IMMEDIATE").await.unwrap();
+        sqlx::query("DELETE FROM sessions")
+            .execute(&mut *transaction)
+            .await
+            .unwrap();
+        let confirmation = json!({ "password": ADMIN_PASSWORD });
+        let request = async {
+            match change {
+                Change::Password => {
+                    let passwords = json!({
+                        "current_password": ADMIN_PASSWORD, "new_password": "a brand new phrase"
+                    });
+                    client.post("/me/password", passwords).await
+                }
+                Change::EnableMfa => {
+                    let confirmation = json!({ "code": code(&secret, 0) });
+                    client.post("/me/mfa/enable", confirmation).await
+                }
+                Change::DisableMfa => client.delete_with("/me/mfa", confirmation).await,
+                Change::RecoveryCodes => client.post("/me/mfa/recovery-codes", confirmation).await,
+            }
+        };
+        let commit = async {
+            tokio::time::sleep(Duration::from_millis(500)).await;
+            transaction.commit().await.unwrap();
+        };
+        let (reply, ()) = tokio::join!(request, commit);
+        assert_eq!(reply.status, StatusCode::UNAUTHORIZED, "{change:?}");
+    }
 }
 
 #[tokio::test]
@@ -358,6 +449,18 @@ async fn responses_carry_security_headers_and_structured_errors() {
     let malformed = client.patch("/me", json!({ "them": "dark" })).await;
     assert_eq!(malformed.status, StatusCode::BAD_REQUEST);
     assert_eq!(malformed.body["error"]["code"], "bad_request");
+}
+
+#[tokio::test]
+async fn health_depends_on_a_readable_database() {
+    let app = TestApp::new().await;
+    let health = || app.raw(Request::get("/healthz").body(Body::empty()).unwrap());
+    assert_eq!(health().await.status(), StatusCode::OK);
+    sqlx::query("ALTER TABLE users RENAME TO missing")
+        .execute(&app.pool)
+        .await
+        .unwrap();
+    assert_eq!(health().await.status(), StatusCode::INTERNAL_SERVER_ERROR);
 }
 
 #[tokio::test]

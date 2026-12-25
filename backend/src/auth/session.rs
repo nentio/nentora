@@ -6,7 +6,12 @@ use sqlx::{FromRow, SqliteConnection, SqliteExecutor, SqlitePool};
 use time::{Duration, OffsetDateTime};
 use utoipa::ToSchema;
 
-use crate::{config::Config, error::ApiResult, timestamp::Timestamp, users::Role};
+use crate::{
+    config::Config,
+    error::{ApiError, ApiResult},
+    timestamp::Timestamp,
+    users::Role,
+};
 
 const ABSOLUTE_LIFETIME: Duration = Duration::days(30);
 const IDLE_LIFETIME: Duration = Duration::days(7);
@@ -168,6 +173,18 @@ pub async fn revoke_token(pool: &SqlitePool, token: &str) -> ApiResult<()> {
         .execute(pool)
         .await?;
     Ok(())
+}
+
+pub async fn ensure_active(connection: &mut SqliteConnection, session_id: i64) -> ApiResult<()> {
+    let active: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM sessions WHERE id = ?)")
+        .bind(session_id)
+        .fetch_one(connection)
+        .await?;
+    if active {
+        Ok(())
+    } else {
+        Err(ApiError::Unauthenticated)
+    }
 }
 
 pub async fn revoke_others(
