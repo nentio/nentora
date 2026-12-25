@@ -4,7 +4,7 @@ use sha2::{Digest, Sha256};
 use sqlx::{SqliteConnection, SqlitePool};
 use totp_rs::{Builder, Totp};
 
-use super::password::grouped_random_text;
+use super::{extract::CurrentUser, password::grouped_random_text, session};
 use crate::{
     db,
     error::{ApiError, ApiResult},
@@ -59,22 +59,18 @@ pub async fn start_setup(pool: &SqlitePool, user_id: i64, username: &str) -> Api
     })
 }
 
-pub async fn enable(
-    pool: &SqlitePool,
-    user_id: i64,
-    username: &str,
-    code: &str,
-) -> ApiResult<Vec<String>> {
+pub async fn enable(pool: &SqlitePool, user: &CurrentUser, code: &str) -> ApiResult<Vec<String>> {
     let mut transaction = db::begin_write(pool).await?;
+    session::ensure_active(&mut transaction, user.session_id).await?;
     let secret: Option<Vec<u8>> =
         sqlx::query_scalar("SELECT totp_pending_secret FROM users WHERE id = ?")
-            .bind(user_id)
+            .bind(user.id)
             .fetch_one(&mut *transaction)
             .await?;
     let Some(secret) = secret else {
         return Err(ApiError::Conflict("Start the two-factor setup again."));
     };
-    let step = totp(username, secret)?
+    let step = totp(&user.username, secret)?
         .check_current(code.trim())
         .ok_or_else(|| {
             ApiError::validation("code", "That code is not valid. Enter a current code.")
@@ -84,10 +80,10 @@ pub async fn enable(
          WHERE id = ?",
     )
     .bind(step.cast_signed())
-    .bind(user_id)
+    .bind(user.id)
     .execute(&mut *transaction)
     .await?;
-    let codes = replace_recovery_codes(&mut transaction, user_id).await?;
+    let codes = replace_recovery_codes(&mut transaction, user.id).await?;
     transaction.commit().await?;
     Ok(codes)
 }

@@ -7,7 +7,7 @@ use axum::{
 use serde_json::json;
 use totp_rs::{Builder, Secret};
 
-use crate::support::{ADMIN_PASSWORD, ORIGIN, TestApp, body, session_cookie};
+use crate::support::{ADMIN_PASSWORD, Client, ORIGIN, TestApp, body, session_cookie};
 
 #[tokio::test]
 async fn login_sets_a_hardened_cookie_and_logout_revokes_it() {
@@ -271,6 +271,67 @@ fn code(secret: &str, step_offset: u64) -> String {
         .build()
         .unwrap();
     totp.generate(now + step_offset * 30).to_string()
+}
+
+async fn start_two_factor(client: &Client<'_>) -> String {
+    let setup = client
+        .post("/me/mfa", json!({ "password": ADMIN_PASSWORD }))
+        .await;
+    setup.body["secret"].as_str().unwrap().to_owned()
+}
+
+#[tokio::test]
+async fn a_revoked_session_cannot_finish_a_credential_change() {
+    #[derive(Debug)]
+    enum Change {
+        Password,
+        EnableMfa,
+        DisableMfa,
+        RecoveryCodes,
+    }
+    for change in [
+        Change::Password,
+        Change::EnableMfa,
+        Change::DisableMfa,
+        Change::RecoveryCodes,
+    ] {
+        let app = TestApp::new().await;
+        let client = app.admin().await;
+        let secret = start_two_factor(&client).await;
+        if matches!(change, Change::DisableMfa | Change::RecoveryCodes) {
+            client
+                .post("/me/mfa/enable", json!({ "code": code(&secret, 0) }))
+                .await;
+        }
+        let mut transaction = app.pool.begin_with("BEGIN IMMEDIATE").await.unwrap();
+        sqlx::query("DELETE FROM sessions")
+            .execute(&mut *transaction)
+            .await
+            .unwrap();
+        let confirmation = json!({ "password": ADMIN_PASSWORD });
+        let request = async {
+            match change {
+                Change::Password => {
+                    let passwords = json!({
+                        "current_password": ADMIN_PASSWORD, "new_password": "a brand new phrase"
+                    });
+                    client.post("/me/password", passwords).await
+                }
+                Change::EnableMfa => {
+                    let confirmation = json!({ "code": code(&secret, 0) });
+                    client.post("/me/mfa/enable", confirmation).await
+                }
+                Change::DisableMfa => client.delete_with("/me/mfa", confirmation).await,
+                Change::RecoveryCodes => client.post("/me/mfa/recovery-codes", confirmation).await,
+            }
+        };
+        let commit = async {
+            tokio::time::sleep(Duration::from_millis(500)).await;
+            transaction.commit().await.unwrap();
+        };
+        let (reply, ()) = tokio::join!(request, commit);
+        assert_eq!(reply.status, StatusCode::UNAUTHORIZED, "{change:?}");
+    }
 }
 
 #[tokio::test]

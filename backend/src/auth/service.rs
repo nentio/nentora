@@ -117,6 +117,7 @@ pub async fn change_password(
     let current_hash = confirm_password(state, user.id, "current_password", current).await?;
     let hash = state.hasher.hash(new).await?;
     let mut transaction = db::begin_write(&state.db).await?;
+    session::ensure_active(&mut transaction, user.session_id).await?;
     let changed = sqlx::query(
         "UPDATE users SET password_hash = ?, must_change_password = 0, updated_at = ?
          WHERE id = ? AND password_hash = ?",

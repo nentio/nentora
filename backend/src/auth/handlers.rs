@@ -164,7 +164,7 @@ pub async fn enable_mfa(
 ) -> ApiResult<Json<RecoveryCodes>> {
     let key = Key::Mfa(user.id);
     state.limiter.record(key.clone())?;
-    let codes = mfa::enable(&state.db, user.id, &user.username, &request.code).await?;
+    let codes = mfa::enable(&state.db, &user, &request.code).await?;
     state.limiter.clear(&key);
     Ok(Json(RecoveryCodes { codes }))
 }
@@ -177,6 +177,7 @@ pub async fn disable_mfa(
 ) -> ApiResult<StatusCode> {
     service::confirm_password(&state, user.id, "password", request.password).await?;
     let mut transaction = db::begin_write(&state.db).await?;
+    session::ensure_active(&mut transaction, user.session_id).await?;
     mfa::disable(&mut transaction, user.id).await?;
     transaction.commit().await?;
     Ok(StatusCode::NO_CONTENT)
@@ -193,6 +194,7 @@ pub async fn regenerate_recovery_codes(
         return Err(ApiError::Conflict("Two-factor authentication is off."));
     }
     let mut transaction = db::begin_write(&state.db).await?;
+    session::ensure_active(&mut transaction, user.session_id).await?;
     let codes = mfa::replace_recovery_codes(&mut transaction, user.id).await?;
     transaction.commit().await?;
     Ok(Json(RecoveryCodes { codes }))
