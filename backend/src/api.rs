@@ -119,6 +119,8 @@ async fn unknown_endpoint() -> ApiError {
 async fn health(
     axum::extract::State(state): axum::extract::State<AppState>,
 ) -> Result<&'static str, ApiError> {
-    sqlx::query("SELECT 1").execute(&state.db).await?;
+    sqlx::query("SELECT 1 FROM users LIMIT 1")
+        .execute(&state.db)
+        .await?;
     Ok("ok")
 }

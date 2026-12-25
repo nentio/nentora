@@ -452,6 +452,18 @@ async fn responses_carry_security_headers_and_structured_errors() {
 }
 
 #[tokio::test]
+async fn health_depends_on_a_readable_database() {
+    let app = TestApp::new().await;
+    let health = || app.raw(Request::get("/healthz").body(Body::empty()).unwrap());
+    assert_eq!(health().await.status(), StatusCode::OK);
+    sqlx::query("ALTER TABLE users RENAME TO missing")
+        .execute(&app.pool)
+        .await
+        .unwrap();
+    assert_eq!(health().await.status(), StatusCode::INTERNAL_SERVER_ERROR);
+}
+
+#[tokio::test]
 async fn there_is_no_registration_endpoint() {
     let app = TestApp::new().await;
     for path in ["/api/v1/auth/register", "/api/v1/users", "/api/v1/signup"] {
