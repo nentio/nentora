@@ -8,7 +8,7 @@ use std::{
 use crate::error::{ApiError, ApiResult};
 
 const WINDOW: Duration = Duration::from_secs(15 * 60);
-const PRUNE_THRESHOLD: usize = 10_000;
+const MAX_KEYS: usize = 10_000;
 
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
 pub enum Key {
@@ -45,12 +45,8 @@ impl RateLimiter {
 
     fn record_at(&self, key: Key, now: Instant) -> ApiResult<()> {
         let mut attempts = self.lock();
-        if attempts.len() > PRUNE_THRESHOLD {
-            attempts.retain(|_, times| {
-                times
-                    .back()
-                    .is_some_and(|last| now.duration_since(*last) < WINDOW)
-            });
+        if attempts.len() >= MAX_KEYS && !attempts.contains_key(&key) {
+            make_room(&mut attempts, now);
         }
         let limit = key.limit();
         let times = attempts.entry(key).or_default();
@@ -77,6 +73,25 @@ impl RateLimiter {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
+}
+
+fn make_room(attempts: &mut HashMap<Key, VecDeque<Instant>>, now: Instant) {
+    attempts.retain(|_, times| {
+        times
+            .back()
+            .is_some_and(|last| now.duration_since(*last) < WINDOW)
+    });
+    let mut excess = attempts.len().saturating_sub(MAX_KEYS / 2);
+    if excess == 0 {
+        return;
+    }
+    let mut counts: Vec<usize> = attempts.values().map(VecDeque::len).collect();
+    let (_, &mut highest_evicted, _) = counts.select_nth_unstable(excess - 1);
+    attempts.retain(|_, times| {
+        let evict = excess > 0 && times.len() <= highest_evicted;
+        excess -= usize::from(evict);
+        !evict
+    });
 }
 
 #[cfg(test)]
@@ -108,5 +123,29 @@ mod tests {
         }
         limiter.clear(&Key::Mfa(1));
         assert!(limiter.record(Key::Mfa(1)).is_ok());
+    }
+
+    #[test]
+    fn a_flood_of_new_keys_stays_within_the_memory_bound() {
+        let limiter = RateLimiter::default();
+        let now = Instant::now();
+        for user_id in 0..30_000 {
+            limiter.record_at(Key::Mfa(user_id), now).unwrap();
+        }
+        assert!(limiter.lock().len() <= MAX_KEYS);
+    }
+
+    #[test]
+    fn a_flood_of_new_keys_does_not_unblock_a_limited_key() {
+        let limiter = RateLimiter::default();
+        let now = Instant::now();
+        let blocked = Key::Account("ada".to_owned());
+        for _ in 0..100 {
+            limiter.record_at(blocked.clone(), now).unwrap();
+        }
+        for user_id in 0..30_000 {
+            limiter.record_at(Key::Mfa(user_id), now).unwrap();
+        }
+        assert!(limiter.record_at(blocked, now).is_err());
     }
 }
