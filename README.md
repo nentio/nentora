@@ -34,15 +34,19 @@ Open http://localhost:5173 and sign in. The administrator is stored in the datab
 
 ## Deployment
 
+Each push to `main` publishes `ghcr.io/nentio/nentora` once every check has passed. The workflow summary shows the digest of the published image. Deploy that digest rather than `latest`:
+
 ```sh
-docker build -t nentora .
 docker run -d -p 127.0.0.1:8080:8080 -v nentora:/data \
+  --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges \
   -e NENTORA_PUBLIC_URL=https://nentora.example.com \
   -e NENTORA_TRUST_PROXY=true \
   -e NENTORA_ADMIN_USERNAME=ada \
   -e NENTORA_ADMIN_PASSWORD='<password>' \
-  nentora
+  ghcr.io/nentio/nentora@sha256:<digest>
 ```
+
+To build the image yourself, run `docker build -t nentora .` and use `nentora` as the image.
 
 Put a reverse proxy that terminates TLS and sets `X-Forwarded-For` in front of it, and do not expose the port to clients directly. `GET /healthz` reports whether the application and its database respond.
 
@@ -64,8 +68,14 @@ The database uses write-ahead logging, so do not copy the file while Nentora run
 sqlite3 nentora.db ".backup nentora-backup.db"
 ```
 
-The database holds password hashes and two-factor secrets. Protect it and its backups accordingly.
+The image has no `sqlite3`. Run it from another container that mounts the volume as user 65532, or stop Nentora and copy the volume.
+
+The database holds password hashes and unencrypted two-factor secrets. Restrict access to the volume and encrypt its backups. Restoring a backup also brings back the passwords, two-factor settings, and sessions it contains, including any that were revoked since.
+
+### Vulnerability checks
+
+Trivy scans the image, `Cargo.lock`, and `pnpm-lock.yaml` before an image is published and reports everything it finds. A vulnerability of high or critical severity that has a fix blocks publication. If one does not apply to Nentora, add its ID to `.trivyignore` with an expiry date, such as `CVE-2026-0001 exp:2026-12-31`, below a comment that explains why.
 
 ### Accounts
 
-There is no registration. The first administrator comes from `NENTORA_ADMIN_USERNAME` and `NENTORA_ADMIN_PASSWORD`. Once it exists, change its password in Settings; changing the variable has no effect, and both can be removed. Administrators create further accounts and pass on a temporary password that must be replaced at first sign-in. They can also reset passwords and turn off two-factor authentication for someone who lost access. Changing a password or two-factor authentication signs out every other device of that account. If every administrator is locked out, restart with both variables set and a new username.
+There is no registration. The first administrator comes from `NENTORA_ADMIN_USERNAME` and `NENTORA_ADMIN_PASSWORD`. Once it exists, change its password in Settings; changing the variable has no effect. Then remove both variables, because `docker inspect` shows them. Administrators create further accounts and pass on a temporary password that must be replaced at first sign-in. They can also reset passwords and turn off two-factor authentication for someone who lost access. Changing a password or two-factor authentication signs out every other device of that account. If every administrator is locked out, restart with both variables set and a new username.
