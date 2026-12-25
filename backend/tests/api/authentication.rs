@@ -281,6 +281,35 @@ async fn start_two_factor(client: &Client<'_>) -> String {
 }
 
 #[tokio::test]
+async fn changing_two_factor_signs_out_other_sessions() {
+    let app = TestApp::new().await;
+    let other = app.admin().await;
+    let client = app.admin().await;
+    let secret = start_two_factor(&client).await;
+    assert_eq!(other.get("/me").await.status, StatusCode::OK);
+    let enabled = client
+        .post("/me/mfa/enable", json!({ "code": code(&secret, 0) }))
+        .await;
+    assert_eq!(enabled.status, StatusCode::OK);
+    assert_eq!(other.get("/me").await.status, StatusCode::UNAUTHORIZED);
+    assert_eq!(client.get("/me").await.status, StatusCode::OK);
+
+    let login = app
+        .login_response(json!({
+            "username": "ada", "password": ADMIN_PASSWORD, "code": code(&secret, 1)
+        }))
+        .await;
+    assert_eq!(login.status(), StatusCode::OK);
+    let disabled = client
+        .delete_with("/me/mfa", json!({ "password": ADMIN_PASSWORD }))
+        .await;
+    assert_eq!(disabled.status, StatusCode::NO_CONTENT);
+    let remaining = client.get("/me/sessions").await.body;
+    assert_eq!(remaining.as_array().unwrap().len(), 1);
+    assert_eq!(remaining[0]["current"], true);
+}
+
+#[tokio::test]
 async fn a_revoked_session_cannot_finish_a_credential_change() {
     #[derive(Debug)]
     enum Change {

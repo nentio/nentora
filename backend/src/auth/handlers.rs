@@ -179,6 +179,7 @@ pub async fn disable_mfa(
     let mut transaction = db::begin_write(&state.db).await?;
     session::ensure_active(&mut transaction, user.session_id).await?;
     mfa::disable(&mut transaction, user.id).await?;
+    session::revoke_others(&mut *transaction, user.id, user.session_id).await?;
     transaction.commit().await?;
     Ok(StatusCode::NO_CONTENT)
 }

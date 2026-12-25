@@ -84,6 +84,7 @@ pub async fn enable(pool: &SqlitePool, user: &CurrentUser, code: &str) -> ApiRes
     .execute(&mut *transaction)
     .await?;
     let codes = replace_recovery_codes(&mut transaction, user.id).await?;
+    session::revoke_others(&mut *transaction, user.id, user.session_id).await?;
     transaction.commit().await?;
     Ok(codes)
 }
