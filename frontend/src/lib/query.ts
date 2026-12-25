@@ -1,0 +1,36 @@
+import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query'
+import { toast } from 'sonner'
+import { ApiError } from './api/client'
+
+declare module '@tanstack/react-query' {
+  interface Register {
+    mutationMeta: { showsErrorsInline?: boolean }
+  }
+}
+
+export function createQueryClient(onLockedOut: (reason: 'signed-out' | 'password-change') => void) {
+  function handleLockout(error: Error) {
+    if (!(error instanceof ApiError)) return false
+    if (error.code === 'unauthenticated') onLockedOut('signed-out')
+    else if (error.code === 'password_change_required') onLockedOut('password-change')
+    else return false
+    return true
+  }
+
+  return new QueryClient({
+    queryCache: new QueryCache({ onError: handleLockout }),
+    mutationCache: new MutationCache({
+      onError: (error, _variables, _result, mutation) => {
+        if (!handleLockout(error) && !mutation.meta?.showsErrorsInline) toast.error(error.message)
+      },
+    }),
+    defaultOptions: {
+      mutations: { networkMode: 'always' },
+      queries: {
+        staleTime: 15_000,
+        retry: (failures, error) =>
+          failures < 2 && !(error instanceof ApiError && error.status >= 400 && error.status < 500),
+      },
+    },
+  })
+}
