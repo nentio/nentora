@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use sqlx::{FromRow, SqliteConnection, SqlitePool};
+use sqlx::{FromRow, SqliteConnection, SqlitePool, types::Json};
 use time::Date;
 
 use super::{
@@ -27,6 +27,7 @@ struct ProjectRow {
     archived_at: Option<Timestamp>,
     created_at: Timestamp,
     updated_at: Timestamp,
+    owner_id: Option<i64>,
 }
 
 #[derive(FromRow)]
@@ -47,32 +48,26 @@ struct ProgressRow {
     committed: i64,
 }
 
-async fn load(
+async fn assemble(
     connection: &mut SqliteConnection,
-    project_id: Option<i64>,
+    projects: Vec<ProjectRow>,
 ) -> ApiResult<Vec<Project>> {
-    let projects: Vec<ProjectRow> = sqlx::query_as(
-        "SELECT id, name, description, status, start_date, target_date, archived_at, created_at, updated_at
-         FROM projects WHERE ?1 IS NULL OR id = ?1 ORDER BY name COLLATE NOCASE, id",
-    )
-    .bind(project_id)
-    .fetch_all(&mut *connection)
-    .await?;
+    let ids: Vec<i64> = projects.iter().map(|project| project.id).collect();
     let milestones: Vec<MilestoneRow> = sqlx::query_as(
         "SELECT id, project_id, name, description, target_date, completed_at
-         FROM milestones WHERE ?1 IS NULL OR project_id = ?1 ORDER BY position",
+         FROM milestones WHERE project_id IN (SELECT value FROM json_each(?)) ORDER BY position",
     )
-    .bind(project_id)
+    .bind(Json(&ids))
     .fetch_all(&mut *connection)
     .await?;
     let progress: Vec<ProgressRow> = sqlx::query_as(
         "SELECT project_id, milestone_id, count(*) FILTER (WHERE status = 'completed') AS completed,
                 count(*) AS committed
          FROM project_items
-         WHERE (?1 IS NULL OR project_id = ?1) AND status NOT IN ('idea', 'discarded')
+         WHERE project_id IN (SELECT value FROM json_each(?)) AND status NOT IN ('idea', 'discarded')
          GROUP BY project_id, milestone_id",
     )
-    .bind(project_id)
+    .bind(Json(&ids))
     .fetch_all(connection)
     .await?;
 
@@ -119,26 +114,44 @@ async fn load(
             archived_at: row.archived_at,
             created_at: row.created_at,
             updated_at: row.updated_at,
+            personal: row.owner_id.is_some(),
         })
         .collect())
 }
 
-pub async fn load_one(connection: &mut SqliteConnection, id: i64) -> ApiResult<Project> {
-    load(connection, Some(id))
+pub async fn load_visible(
+    connection: &mut SqliteConnection,
+    user_id: i64,
+    id: i64,
+) -> ApiResult<Project> {
+    let project = sqlx::query_as(
+        "SELECT * FROM projects WHERE id = ? AND (owner_id IS NULL OR owner_id = ?)",
+    )
+    .bind(id)
+    .bind(user_id)
+    .fetch_one(&mut *connection)
+    .await?;
+    assemble(connection, vec![project])
         .await?
         .pop()
         .ok_or(ApiError::NotFound)
 }
 
-pub async fn list(pool: &SqlitePool) -> ApiResult<Vec<Project>> {
+pub async fn list(pool: &SqlitePool, owner_id: Option<i64>) -> ApiResult<Vec<Project>> {
     let mut transaction = pool.begin().await?;
-    load(&mut transaction, None).await
+    let projects = sqlx::query_as(
+        "SELECT * FROM projects WHERE owner_id IS ? ORDER BY name COLLATE NOCASE, id",
+    )
+    .bind(owner_id)
+    .fetch_all(&mut *transaction)
+    .await?;
+    assemble(&mut transaction, projects).await
 }
 
-pub async fn plan(pool: &SqlitePool, id: i64) -> ApiResult<ProjectPlan> {
+pub async fn plan(pool: &SqlitePool, user_id: i64, id: i64) -> ApiResult<ProjectPlan> {
     let mut transaction = pool.begin().await?;
     Ok(ProjectPlan {
-        project: load_one(&mut transaction, id).await?,
+        project: load_visible(&mut transaction, user_id, id).await?,
         items: items::list(&mut transaction, id).await?,
     })
 }
@@ -155,7 +168,12 @@ fn check_period(start: Option<Date>, target: Option<Date>) -> ApiResult<()> {
     }
 }
 
-pub async fn create(pool: &SqlitePool, request: CreateProject) -> ApiResult<Project> {
+pub async fn create(
+    pool: &SqlitePool,
+    user_id: i64,
+    owner_id: Option<i64>,
+    request: CreateProject,
+) -> ApiResult<Project> {
     check_period(request.start_date, request.target_date)?;
     let name = validate::required_text("name", &request.name, validate::NAME_LENGTH)?;
     let description = validate::optional_text(
@@ -165,25 +183,31 @@ pub async fn create(pool: &SqlitePool, request: CreateProject) -> ApiResult<Proj
     )?;
     let mut transaction = db::begin_write(pool).await?;
     let result = sqlx::query(
-        "INSERT INTO projects (name, description, status, start_date, target_date, created_at, updated_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6)",
+        "INSERT INTO projects (name, description, status, start_date, target_date, owner_id, created_at, updated_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7)",
     )
     .bind(name)
     .bind(description)
     .bind(request.status)
     .bind(request.start_date)
     .bind(request.target_date)
+    .bind(owner_id)
     .bind(Timestamp::now())
     .execute(&mut *transaction)
     .await?;
-    let project = load_one(&mut transaction, result.last_insert_rowid()).await?;
+    let project = load_visible(&mut transaction, user_id, result.last_insert_rowid()).await?;
     transaction.commit().await?;
     Ok(project)
 }
 
-pub async fn update(pool: &SqlitePool, id: i64, changes: UpdateProject) -> ApiResult<Project> {
+pub async fn update(
+    pool: &SqlitePool,
+    user_id: i64,
+    id: i64,
+    changes: UpdateProject,
+) -> ApiResult<Project> {
     let mut transaction = db::begin_write(pool).await?;
-    let current = load_one(&mut transaction, id).await?;
+    let current = load_visible(&mut transaction, user_id, id).await?;
     let start_date = changes.start_date.unwrap_or(current.start_date);
     let target_date = changes.target_date.unwrap_or(current.target_date);
     check_period(start_date, target_date)?;
@@ -202,32 +226,38 @@ pub async fn update(pool: &SqlitePool, id: i64, changes: UpdateProject) -> ApiRe
     .bind(id)
     .execute(&mut *transaction)
     .await?;
-    let project = load_one(&mut transaction, id).await?;
+    let project = load_visible(&mut transaction, user_id, id).await?;
     transaction.commit().await?;
     Ok(project)
 }
 
-pub async fn set_archived(pool: &SqlitePool, id: i64, archived: bool) -> ApiResult<Project> {
+pub async fn set_archived(
+    pool: &SqlitePool,
+    user_id: i64,
+    id: i64,
+    archived: bool,
+) -> ApiResult<Project> {
     let now = Timestamp::now();
     let mut transaction = db::begin_write(pool).await?;
+    load_visible(&mut transaction, user_id, id).await?;
     sqlx::query("UPDATE projects SET archived_at = ?, updated_at = ? WHERE id = ?")
         .bind(archived.then_some(now))
         .bind(now)
         .bind(id)
         .execute(&mut *transaction)
         .await?;
-    let project = load_one(&mut transaction, id).await?;
+    let project = load_visible(&mut transaction, user_id, id).await?;
     transaction.commit().await?;
     Ok(project)
 }
 
-pub async fn delete(pool: &SqlitePool, id: i64) -> ApiResult<()> {
-    let result = sqlx::query("DELETE FROM projects WHERE id = ?")
+pub async fn delete(pool: &SqlitePool, user_id: i64, id: i64) -> ApiResult<()> {
+    let mut transaction = db::begin_write(pool).await?;
+    load_visible(&mut transaction, user_id, id).await?;
+    sqlx::query("DELETE FROM projects WHERE id = ?")
         .bind(id)
-        .execute(pool)
+        .execute(&mut *transaction)
         .await?;
-    if result.rows_affected() == 0 {
-        return Err(ApiError::NotFound);
-    }
+    transaction.commit().await?;
     Ok(())
 }

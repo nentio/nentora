@@ -46,6 +46,7 @@ pub struct Project {
     pub archived_at: Option<Timestamp>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
+    pub personal: bool,
     pub progress: Progress,
     pub milestones: Vec<Milestone>,
 }

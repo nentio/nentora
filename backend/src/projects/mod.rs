@@ -12,6 +12,10 @@ pub fn routes() -> OpenApiRouter<AppState> {
     OpenApiRouter::new()
         .routes(routes!(handlers::list_projects, handlers::create_project))
         .routes(routes!(
+            handlers::list_personal_projects,
+            handlers::create_personal_project
+        ))
+        .routes(routes!(
             handlers::get_project,
             handlers::update_project,
             handlers::delete_project
