@@ -13,12 +13,12 @@ import { accountsQuery } from '@/features/admin/api'
 import { FirstPasswordPage } from '@/features/auth/first-password-page'
 import { LoginPage } from '@/features/auth/login-page'
 import { profileQuery } from '@/features/auth/session'
-import { planQuery, projectsQuery } from '@/features/projects/api'
+import { personalProjectsQuery, planQuery, projectsQuery } from '@/features/projects/api'
 import { BoardPage } from '@/features/projects/board-page'
 import { OverviewPage } from '@/features/projects/overview-page'
 import { PlanPage } from '@/features/projects/plan-page'
 import { ProjectLayout } from '@/features/projects/project-layout'
-import { ProjectsPage } from '@/features/projects/projects-page'
+import { PersonalProjectsPage, ProjectsPage } from '@/features/projects/projects-page'
 import { SettingsPage } from '@/features/settings/settings-page'
 import { AppShell } from '@/features/shell/app-shell'
 import { completedHistoryQuery, openTasksQuery } from '@/features/tasks/api'
@@ -114,6 +114,12 @@ const projectsRoute = createRoute({
   loader: ({ context }) => context.queryClient.ensureQueryData(projectsQuery),
   component: ProjectsPage,
 })
+const personalProjectsRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/personal/projects',
+  loader: ({ context }) => context.queryClient.ensureQueryData(personalProjectsQuery),
+  component: PersonalProjectsPage,
+})
 
 const projectRoute = createRoute({
   getParentRoute: () => appRoute,
@@ -152,6 +158,7 @@ const routeTree = rootRoute.addChildren([
     tasksRoute.addChildren([inboxRoute, todayRoute, upcomingRoute, completedRoute]),
     overviewRoute,
     projectsRoute,
+    personalProjectsRoute,
     projectRoute.addChildren([planRoute, boardRoute]),
     settingsRoute,
     administrationRoute,

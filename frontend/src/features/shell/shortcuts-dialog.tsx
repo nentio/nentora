@@ -18,6 +18,7 @@ const GROUPS = [
       ['G T', 'Today'],
       ['G U', 'Upcoming'],
       ['G C', 'Completed'],
+      ['G M', 'Personal projects'],
       ['G O', 'Overview'],
       ['G P', 'Projects'],
     ],

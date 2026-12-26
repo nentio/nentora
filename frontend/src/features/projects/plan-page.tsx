@@ -21,6 +21,7 @@ import {
   useMoveMilestone,
   useUpdateMilestone,
   type Milestone,
+  type Project,
   type ProjectPlan,
 } from './api'
 import { ItemComposer } from './item-composer'
@@ -66,7 +67,7 @@ export function PlanPage() {
             <MilestoneSection
               key={milestone.id}
               milestone={milestone}
-              milestones={milestones}
+              project={data.project}
               group={planned[index]}
               onMoveItem={board.moveWithin}
             />
@@ -86,7 +87,7 @@ export function PlanPage() {
             status="idea"
             placeholder="Capture an idea"
           />
-          <ItemList group={unplanned} milestones={milestones} onMoveItem={board.moveWithin} />
+          <ItemList group={unplanned} project={data.project} onMoveItem={board.moveWithin} />
         </section>
       </div>
       {creating && <CreateMilestoneDialog projectId={projectId} onClose={() => setCreating(false)} />}
@@ -96,11 +97,11 @@ export function PlanPage() {
 
 interface ItemListProps {
   group: ItemGroup
-  milestones: Milestone[]
+  project: Project
   onMoveItem: (id: number, direction: -1 | 1) => void
 }
 
-function ItemList({ group, milestones, onMoveItem }: ItemListProps) {
+function ItemList({ group, project, onMoveItem }: ItemListProps) {
   const { selectedId, select } = useSelectedItem()
 
   return (
@@ -110,7 +111,7 @@ function ItemList({ group, milestones, onMoveItem }: ItemListProps) {
           <SortableEntry key={item.id} id={item.id}>
             <ItemRow
               item={item}
-              milestones={milestones}
+              project={project}
               selected={item.id === selectedId}
               onOpen={() => select(item.id)}
               onMove={(direction) => onMoveItem(item.id, direction)}
@@ -126,7 +127,7 @@ interface MilestoneSectionProps extends ItemListProps {
   milestone: Milestone
 }
 
-function MilestoneSection({ milestone, milestones, group, onMoveItem }: MilestoneSectionProps) {
+function MilestoneSection({ milestone, project, group, onMoveItem }: MilestoneSectionProps) {
   const today = useToday()
   const update = useUpdateMilestone(milestone.id)
   const remove = useDeleteMilestone(milestone.id)
@@ -138,7 +139,7 @@ function MilestoneSection({ milestone, milestones, group, onMoveItem }: Mileston
   const late = !done && milestone.target_date !== null && milestone.target_date < today
 
   function moveMilestone(direction: -1 | 1) {
-    const ids = milestones.map((entry) => entry.id)
+    const ids = project.milestones.map((entry) => entry.id)
     const afterId = neighbourMove(ids, milestone.id, direction)
     if (afterId !== undefined) move.mutate({ id: milestone.id, afterId })
   }
@@ -203,7 +204,7 @@ function MilestoneSection({ milestone, milestones, group, onMoveItem }: Mileston
               {milestone.description}
             </p>
           )}
-          <ItemList group={group} milestones={milestones} onMoveItem={onMoveItem} />
+          <ItemList group={group} project={project} onMoveItem={onMoveItem} />
           <ItemComposer
             projectId={milestone.project_id}
             milestoneId={milestone.id}

@@ -42,7 +42,7 @@ export function BoardPage() {
                       <ItemRow
                         card
                         item={item}
-                        milestones={data.project.milestones}
+                        project={data.project}
                         selected={item.id === selectedId}
                         onOpen={() => select(item.id)}
                         onMove={(direction) => board.moveWithin(item.id, direction)}

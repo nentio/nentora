@@ -3,8 +3,16 @@ import { useQuery } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { projectsQuery, useCreateItem } from '@/features/projects/api'
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import { personalProjectsQuery, projectsQuery, useCreateItem } from '@/features/projects/api'
 import { TaskComposer } from '@/features/tasks/task-composer'
 import type { IsoDate } from '@/lib/dates'
 
@@ -23,8 +31,15 @@ export function TaskCaptureDialog({ defaultDate, onClose }: { defaultDate: IsoDa
 }
 
 export function IdeaCaptureDialog({ projectId, onClose }: { projectId?: number; onClose: () => void }) {
-  const { data = [] } = useQuery(projectsQuery)
-  const projects = data.filter((project) => project.archived_at === null || project.id === projectId)
+  const { data: shared = [] } = useQuery(projectsQuery)
+  const { data: personal = [] } = useQuery(personalProjectsQuery)
+  const projects = [...shared, ...personal].filter(
+    (project) => project.archived_at === null || project.id === projectId,
+  )
+  const groups = [
+    { label: 'Personal', projects: projects.filter((entry) => entry.personal) },
+    { label: 'Nentio Lab', projects: projects.filter((entry) => !entry.personal) },
+  ].filter((group) => group.projects.length > 0)
   const create = useCreateItem()
   const [chosenId, setChosenId] = useState(projectId)
   const [title, setTitle] = useState('')
@@ -73,10 +88,15 @@ export function IdeaCaptureDialog({ projectId, onClose }: { projectId?: number; 
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {projects.map((entry) => (
-                    <SelectItem key={entry.id} value={String(entry.id)}>
-                      {entry.name}
-                    </SelectItem>
+                  {groups.map((group) => (
+                    <SelectGroup key={group.label}>
+                      <SelectLabel>{group.label}</SelectLabel>
+                      {group.projects.map((entry) => (
+                        <SelectItem key={entry.id} value={String(entry.id)}>
+                          {entry.name}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
                   ))}
                 </SelectContent>
               </Select>

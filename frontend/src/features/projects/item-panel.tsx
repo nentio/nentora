@@ -12,18 +12,19 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { formatAgo, formatTimestamp } from '@/lib/dates'
-import { useDeleteItem, useUpdateItem, type Item, type Milestone } from './api'
+import { useDeleteItem, useUpdateItem, type Item, type Project } from './api'
 import { StatusMenu } from './item-row'
+import { deletionNote } from './planning'
 import { ItemStatusMark } from './status'
 import { itemStatusLabel } from './status-labels'
 
 interface ItemPanelProps {
   item: Item | undefined
-  milestones: Milestone[]
+  project: Project
   onClose: () => void
 }
 
-export function ItemPanel({ item, milestones, onClose }: ItemPanelProps) {
+export function ItemPanel({ item, project, onClose }: ItemPanelProps) {
   const [confirmingDelete, setConfirmingDelete] = useState(false)
 
   return (
@@ -47,7 +48,7 @@ export function ItemPanel({ item, milestones, onClose }: ItemPanelProps) {
         <ItemDetails
           key={item.id}
           item={item}
-          milestones={milestones}
+          project={project}
           confirmingDelete={confirmingDelete}
           onConfirmingDelete={setConfirmingDelete}
           onClose={onClose}
@@ -61,16 +62,16 @@ export function ItemPanel({ item, milestones, onClose }: ItemPanelProps) {
 
 interface ItemDetailsProps {
   item: Item
-  milestones: Milestone[]
+  project: Project
   confirmingDelete: boolean
   onConfirmingDelete: (open: boolean) => void
   onClose: () => void
 }
 
-function ItemDetails({ item, milestones, confirmingDelete, onConfirmingDelete, onClose }: ItemDetailsProps) {
+function ItemDetails({ item, project, confirmingDelete, onConfirmingDelete, onClose }: ItemDetailsProps) {
   const update = useUpdateItem(item.project_id)
   const remove = useDeleteItem(item.project_id)
-  const milestone = milestones.find((entry) => entry.id === item.milestone_id)
+  const milestone = project.milestones.find((entry) => entry.id === item.milestone_id)
   const change = (changes: Parameters<typeof update.mutate>[0]['changes']) => update.mutate({ id: item.id, changes })
 
   return (
@@ -107,7 +108,7 @@ function ItemDetails({ item, milestones, confirmingDelete, onConfirmingDelete, o
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="max-w-72">
               <DropdownMenuItem onSelect={() => change({ milestone_id: null })}>Unplanned</DropdownMenuItem>
-              {milestones.map((entry) => (
+              {project.milestones.map((entry) => (
                 <DropdownMenuItem key={entry.id} onSelect={() => change({ milestone_id: entry.id })}>
                   {entry.name}
                 </DropdownMenuItem>
@@ -117,7 +118,7 @@ function ItemDetails({ item, milestones, confirmingDelete, onConfirmingDelete, o
         </Property>
       </dl>
       <p className="mt-6 text-sm leading-relaxed text-muted-foreground">
-        Added by {item.creator_name} on {formatTimestamp(item.created_at)}.
+        {project.personal ? 'Added' : `Added by ${item.creator_name}`} on {formatTimestamp(item.created_at)}.
         <br />
         Last changed {formatAgo(item.updated_at)}.
       </p>
@@ -125,7 +126,7 @@ function ItemDetails({ item, milestones, confirmingDelete, onConfirmingDelete, o
         open={confirmingDelete}
         onOpenChange={onConfirmingDelete}
         title="Delete this item?"
-        description={`“${item.title}” will be gone for everyone. To keep a record, discard it instead.`}
+        description={deletionNote(item, project)}
         action="Delete item"
         onConfirm={() => {
           remove.mutate({ id: item.id })

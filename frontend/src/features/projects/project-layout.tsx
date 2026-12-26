@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { Link, Outlet, useNavigate } from '@tanstack/react-router'
-import { Archive, ArchiveRestore, ChevronDown, Ellipsis, Lightbulb, Pencil, Trash2 } from 'lucide-react'
+import { Archive, ArchiveRestore, ChevronDown, Ellipsis, Lightbulb, Lock, Pencil, Trash2 } from 'lucide-react'
 import { cn } from 'cn'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { Page } from '@/components/page'
@@ -42,7 +42,7 @@ export function ProjectLayout() {
       {selectedId !== undefined && (
         <ItemPanel
           item={data.items.find((item) => item.id === selectedId)}
-          milestones={data.project.milestones}
+          project={data.project}
           onClose={() => select(undefined)}
         />
       )}
@@ -56,7 +56,7 @@ function ProjectHeader({ project }: { project: Project }) {
   const { captureIdea } = useCapture()
   const update = useUpdateProject(project.id)
   const archive = useArchiveProject(project.id)
-  const remove = useDeleteProject(project.id)
+  const remove = useDeleteProject(project)
   const [editing, setEditing] = useState(false)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   const archived = project.archived_at !== null
@@ -66,7 +66,9 @@ function ProjectHeader({ project }: { project: Project }) {
     <header className="mb-6">
       {archived && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-md bg-muted px-3 py-2">
-          <span>This project is archived. It is hidden from the overview and the sidebar.</span>
+          <span>
+            This project is archived. It is hidden from {project.personal ? 'the sidebar' : 'the overview and the sidebar'}.
+          </span>
           <Button size="sm" variant="outline" onClick={() => archive.mutate(false)}>
             Restore
           </Button>
@@ -126,6 +128,11 @@ function ProjectHeader({ project }: { project: Project }) {
             ))}
           </DropdownMenuContent>
         </DropdownMenu>
+        {project.personal && (
+          <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+            <Lock className="size-3.5" /> Only you
+          </span>
+        )}
         {project.start_date && (
           <span className="text-muted-foreground">{project.start_date > today ? 'Starts' : 'Started'} {formatShort(project.start_date, today)}</span>
         )}
@@ -148,9 +155,17 @@ function ProjectHeader({ project }: { project: Project }) {
         open={confirmingDelete}
         onOpenChange={setConfirmingDelete}
         title={`Delete ${project.name}?`}
-        description="Its milestones and items are deleted for everyone and cannot be recovered. Archive the project instead to keep them."
+        description={
+          project.personal
+            ? 'Its milestones and items are deleted and cannot be recovered. Linked tasks stay in your planner. Archive the project instead to keep everything.'
+            : 'Its milestones and items are deleted for everyone and cannot be recovered. Archive the project instead to keep them.'
+        }
         action="Delete project"
-        onConfirm={() => remove.mutate(undefined, { onSuccess: () => navigate({ to: '/projects' }) })}
+        onConfirm={() =>
+          remove.mutate(undefined, {
+            onSuccess: () => navigate({ to: project.personal ? '/personal/projects' : '/projects' }),
+          })
+        }
       />
     </header>
   )

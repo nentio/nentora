@@ -5,7 +5,7 @@ import { cn } from 'cn'
 import { EmptyState, Page, PageHeader } from '@/components/page'
 import { formatShort } from '@/lib/dates'
 import { useToday } from '@/lib/use-today'
-import { projectsQuery, type Project, type ProjectStatus } from './api'
+import { personalProjectsQuery, projectsQuery, type Project, type ProjectStatus } from './api'
 import { NewProjectButton } from './new-project-button'
 import { progressLabel } from './planning'
 import { ProjectStatusLabel } from './status'
@@ -33,19 +33,31 @@ function period(project: Project, today: string) {
 }
 
 export function ProjectsPage() {
-  const today = useToday()
   const { data } = useSuspenseQuery(projectsQuery)
+  return <ProjectList projects={data} personal={false} />
+}
+
+export function PersonalProjectsPage() {
+  const { data } = useSuspenseQuery(personalProjectsQuery)
+  return <ProjectList projects={data} personal />
+}
+
+function ProjectList({ projects, personal }: { projects: Project[]; personal: boolean }) {
+  const today = useToday()
   const [filter, setFilter] = useState<Filter>('all')
-  const visible = data.filter((project) => matches(project, filter))
+  const visible = projects.filter((project) => matches(project, filter))
 
   return (
     <Page className="max-w-5xl">
-      <PageHeader title="Projects">
-        <NewProjectButton />
+      <PageHeader
+        title={personal ? 'Personal projects' : 'Projects'}
+        aside={personal ? 'Long-term plans that only you can see.' : undefined}
+      >
+        <NewProjectButton personal={personal} />
       </PageHeader>
       <div className="-mx-1 mb-3 flex flex-wrap gap-1" role="group" aria-label="Filter projects">
         {FILTERS.map((entry) => {
-          const count = data.filter((project) => matches(project, entry.value)).length
+          const count = projects.filter((project) => matches(project, entry.value)).length
           return (
             <button
               key={entry.value}

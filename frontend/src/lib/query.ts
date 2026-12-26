@@ -1,10 +1,19 @@
-import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query'
+import { MutationCache, QueryCache, QueryClient, type QueryKey } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { ApiError } from './api/client'
 
 declare module '@tanstack/react-query' {
   interface Register {
     mutationMeta: { showsErrorsInline?: boolean }
+  }
+}
+
+export const PROJECTS = ['projects'] as const
+export const TASKS = ['tasks'] as const
+
+export function refreshWhenIdle(queryClient: QueryClient, queryKey: QueryKey) {
+  if (queryClient.isMutating({ mutationKey: queryKey }) === 1) {
+    return queryClient.invalidateQueries({ queryKey })
   }
 }
 
