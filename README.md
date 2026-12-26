@@ -2,7 +2,7 @@
 
 Nentora is the planning space of Nentio Lab. It has two parts:
 
-- **Personal**: a private daily planner with an inbox, scheduling, deadlines, recurring tasks, and subtasks.
+- **Personal**: a private daily planner with an inbox, scheduling, deadlines, recurring tasks, and subtasks, and private projects whose items can be broken into those tasks.
 - **Nentio Lab**: shared projects with milestones and high-level items, from first idea to completed work.
 
 It ships as one binary that serves the web interface and stores everything in one SQLite file. It never contacts other services.
@@ -30,6 +30,7 @@ Open http://localhost:5173 and sign in. The administrator is stored in the datab
 ## Architecture
 
 - `backend/` is a modular monolith on Axum and SQLx. Each feature (`auth`, `users`, `tasks`, `projects`) holds its handlers, services, and models. Migrations in `backend/migrations` run at startup.
+- Personal and Nentio Lab projects share their tables, services, and views. A project with an `owner_id` is personal: only that user can reach it, and everyone else, administrators included, gets the same answer as for a project that does not exist. `/projects` lists shared projects and `/personal/projects` lists your own; every other project operation finds its scope from the resource. A task can link to one item of its owner's personal projects, which database triggers also enforce.
 - `frontend/` is a React application organized by feature. Its API types are generated from `backend/openapi.json`, and a backend test fails when that file is out of date.
 
 ## Deployment
