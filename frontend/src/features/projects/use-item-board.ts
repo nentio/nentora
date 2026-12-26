@@ -11,12 +11,15 @@ export interface ItemGroup {
 const projectRoute = getRouteApi('/app/projects/$projectId')
 
 export function useSelectedItem() {
-  const { item } = projectRoute.useSearch()
+  const { item, task } = projectRoute.useSearch()
   const navigate = useNavigate()
   return {
     selectedId: item,
+    selectedTaskId: task,
     select: (id: number | undefined) =>
-      navigate({ to: '.', search: (search) => ({ ...search, item: id }), replace: item !== undefined, resetScroll: false }),
+      navigate({ to: '.', search: { item: id }, replace: item !== undefined, resetScroll: false }),
+    selectTask: (id: number | undefined) =>
+      navigate({ to: '.', search: { item, task: id }, replace: id === undefined, resetScroll: false }),
   }
 }
 

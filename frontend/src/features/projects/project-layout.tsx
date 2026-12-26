@@ -14,6 +14,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { useCapture } from '@/features/shell/capture'
+import { TaskPanel } from '@/features/tasks/task-panel'
 import { formatShort } from '@/lib/dates'
 import { useToday } from '@/lib/use-today'
 import { planQuery, useArchiveProject, useDeleteProject, useUpdateProject, type Project } from './api'
@@ -29,7 +30,9 @@ import { useSelectedItem } from './use-item-board'
 export function ProjectLayout() {
   const projectId = useProjectId()
   const { data } = useSuspenseQuery(planQuery(projectId))
-  const { selectedId, select } = useSelectedItem()
+  const { selectedId, selectedTaskId, select, selectTask } = useSelectedItem()
+  const selectedItem = data.items.find((item) => item.id === selectedId)
+  const showsTask = data.project.personal && selectedTaskId !== undefined
 
   return (
     <div className="flex h-full min-w-0">
@@ -39,10 +42,19 @@ export function ProjectLayout() {
           <Outlet />
         </Page>
       </div>
-      {selectedId !== undefined && (
+      {showsTask && (
+        <TaskPanel
+          key={selectedTaskId}
+          id={selectedTaskId}
+          back={selectedItem && { label: selectedItem.title, onClick: () => selectTask(undefined) }}
+          onClose={() => select(undefined)}
+        />
+      )}
+      {!showsTask && selectedId !== undefined && (
         <ItemPanel
-          item={data.items.find((item) => item.id === selectedId)}
+          item={selectedItem}
           project={data.project}
+          onOpenTask={selectTask}
           onClose={() => select(undefined)}
         />
       )}

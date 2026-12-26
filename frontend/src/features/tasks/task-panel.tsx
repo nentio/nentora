@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { CalendarDays, Flag, Plus, Repeat, Trash2, X } from 'lucide-react'
+import { Link } from '@tanstack/react-router'
+import { ArrowUpRight, CalendarDays, Flag, FolderKanban, Plus, Repeat, Trash2, X } from 'lucide-react'
 import { cn } from 'cn'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { DatePicker } from '@/components/date-picker'
@@ -14,6 +15,8 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { useItemContext } from '@/features/projects/api'
+import { ItemPicker } from '@/features/projects/item-picker'
 import { ApiError } from '@/lib/api/client'
 import { formatDay, formatTimestamp } from '@/lib/dates'
 import { useToday } from '@/lib/use-today'
@@ -35,7 +38,13 @@ import { RecurrencePicker } from './recurrence-picker'
 import { TaskCheckbox } from './task-checkbox'
 import { scheduleChanges } from './scheduling'
 
-export function TaskPanel({ id, onClose }: { id: number; onClose: () => void }) {
+interface TaskPanelProps {
+  id: number
+  back?: { label: string; onClick: () => void }
+  onClose: () => void
+}
+
+export function TaskPanel({ id, back, onClose }: TaskPanelProps) {
   const { data: open } = useQuery(openTasksQuery)
   const listed = open?.find((task) => task.id === id)
   const detail = useQuery({ ...taskQuery(id), enabled: open !== undefined && !listed })
@@ -47,6 +56,7 @@ export function TaskPanel({ id, onClose }: { id: number; onClose: () => void }) 
   return (
     <DetailPanel
       label="Task details"
+      back={back}
       onClose={onClose}
       actions={
         task && (
@@ -72,7 +82,8 @@ export function TaskPanel({ id, onClose }: { id: number; onClose: () => void }) 
           action="Delete task"
           onConfirm={() => {
             remove.mutate({ id: task.id })
-            onClose()
+            if (back) back.onClick()
+            else onClose()
           }}
         />
       )}
@@ -170,6 +181,9 @@ function TaskDetails({ task }: { task: Task }) {
             </DropdownMenuContent>
           </DropdownMenu>
         </Property>
+        <Property label="Project">
+          <ProjectItem itemId={task.item_id} onChange={(item_id) => change({ item_id })} />
+        </Property>
       </dl>
       <Subtasks task={task} done={done} />
       <p className="mt-6 text-sm text-muted-foreground">
@@ -178,6 +192,43 @@ function TaskDetails({ task }: { task: Task }) {
           : `Created on ${formatTimestamp(task.created_at)}`}
       </p>
     </>
+  )
+}
+
+function ProjectItem({ itemId, onChange }: { itemId: number | null; onChange: (itemId: number | null) => void }) {
+  const context = useItemContext(itemId)
+
+  return (
+    <div className="flex items-center gap-1">
+      <div className="min-w-0">
+        <ItemPicker value={itemId} onChange={onChange}>
+          <PropertyButton icon={<FolderKanban />} empty={!context}>
+            {context ? (
+              <span className="min-w-0">
+                <span className="block truncate">{context.item.title}</span>
+                <span className="block truncate text-xs text-muted-foreground">
+                  {[context.project.name, context.milestone?.name].filter(Boolean).join(' / ')}
+                </span>
+              </span>
+            ) : (
+              'No project'
+            )}
+          </PropertyButton>
+        </ItemPicker>
+      </div>
+      {context && (
+        <Button asChild variant="ghost" size="icon-sm">
+          <Link
+            to="/projects/$projectId"
+            params={{ projectId: context.project.id }}
+            search={{ item: context.item.id }}
+            aria-label={`Open ${context.item.title} in ${context.project.name}`}
+          >
+            <ArrowUpRight className="text-muted-foreground" />
+          </Link>
+        </Button>
+      )}
+    </div>
   )
 }
 

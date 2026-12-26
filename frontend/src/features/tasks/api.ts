@@ -6,17 +6,17 @@ import {
   type QueryClient,
 } from '@tanstack/react-query'
 import { toast } from 'sonner'
+import { personalItemsQuery } from '@/features/projects/api'
 import { api, unwrap, type Schemas } from '@/lib/api/client'
 import { fromIso, toIso, type IsoDate } from '@/lib/dates'
 import { placeAfter } from '@/lib/ordering'
+import { refreshWhenIdle, TASKS } from '@/lib/query'
 
 export type Task = Schemas['Task']
 export type Subtask = Schemas['Subtask']
 export type Priority = Schemas['Priority']
 export type Recurrence = Schemas['Recurrence']
 type TaskChanges = Schemas['UpdateTask']
-
-const TASKS = ['tasks'] as const
 
 export const openTasksQuery = queryOptions({
   queryKey: [...TASKS, 'open'],
@@ -27,6 +27,12 @@ export const taskQuery = (id: number) =>
   queryOptions({
     queryKey: [...TASKS, 'detail', id],
     queryFn: () => unwrap(api.GET('/api/v1/tasks/{id}', { params: { path: { id } } })),
+  })
+
+export const itemTasksQuery = (itemId: number) =>
+  queryOptions({
+    queryKey: [...TASKS, 'item', itemId],
+    queryFn: () => unwrap(api.GET('/api/v1/personal/items/{id}/tasks', { params: { path: { id: itemId } } })),
   })
 
 export const completedTodayQuery = (today: IsoDate) =>
@@ -55,10 +61,9 @@ export const completedHistoryQuery = infiniteQueryOptions({
 
 type OptimisticChange<Variables> = (tasks: Task[], variables: Variables) => Task[]
 
-function refreshWhenIdle(queryClient: QueryClient) {
-  if (queryClient.isMutating({ mutationKey: TASKS }) === 1) {
-    return queryClient.invalidateQueries({ queryKey: TASKS })
-  }
+function refresh(queryClient: QueryClient) {
+  void queryClient.invalidateQueries({ queryKey: personalItemsQuery.queryKey })
+  return refreshWhenIdle(queryClient, TASKS)
 }
 
 function useTaskMutation<Variables extends { id: number }, Result>(
@@ -75,18 +80,26 @@ function useTaskMutation<Variables extends { id: number }, Result>(
       await queryClient.cancelQueries({ queryKey: TASKS })
       const { queryKey } = openTasksQuery
       const open = queryClient.getQueryData(queryKey)
+      const itemLists = queryClient.getQueriesData<Task[]>({ queryKey: [...TASKS, 'item'] })
       const details = queryClient.getQueriesData<Task>({ queryKey: [...TASKS, 'detail'] })
-      queryClient.setQueryData(queryKey, open && change(open, variables))
+      queryClient.setQueryData(
+        queryKey,
+        open && change(open, variables).filter((task) => task.completed_at === null),
+      )
+      for (const [key, list] of itemLists) {
+        if (list) queryClient.setQueryData(key, change(list, variables))
+      }
       for (const [key, detail] of details) {
         if (detail) queryClient.setQueryData(key, change([detail], variables)[0] ?? detail)
       }
-      return { open, details }
+      return { open, itemLists, details }
     },
     onError: (_error, _variables, previous) => {
       queryClient.setQueryData(openTasksQuery.queryKey, previous?.open)
+      for (const [key, list] of previous?.itemLists ?? []) queryClient.setQueryData(key, list)
       for (const [key, detail] of previous?.details ?? []) queryClient.setQueryData(key, detail)
     },
-    onSettled: () => refreshWhenIdle(queryClient),
+    onSettled: () => refresh(queryClient),
   })
 }
 
@@ -119,7 +132,7 @@ export function useCreateTask() {
           : open && [...open, task],
       )
     },
-    onSettled: () => refreshWhenIdle(queryClient),
+    onSettled: () => refresh(queryClient),
   })
 }
 
@@ -177,8 +190,7 @@ export function useCompleteTask() {
   const reopen = useReopenTask()
   const complete = useTaskMutation(
     ({ id }: { id: number; repeats: boolean }) => requestCompletion(id),
-    (tasks, { id }) =>
-      applyChanges(tasks, id, { completed_at: new Date().toISOString() }).filter((task) => task.id !== id),
+    (tasks, { id }) => applyChanges(tasks, id, { completed_at: new Date().toISOString() }),
     (_task, { id, repeats }) => {
       toast(repeats ? 'Task completed. The next one is scheduled.' : 'Task completed', {
         action: { label: 'Undo', onClick: () => reopen.mutate({ id }) },

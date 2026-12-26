@@ -13,7 +13,7 @@ import { accountsQuery } from '@/features/admin/api'
 import { FirstPasswordPage } from '@/features/auth/first-password-page'
 import { LoginPage } from '@/features/auth/login-page'
 import { profileQuery } from '@/features/auth/session'
-import { personalProjectsQuery, planQuery, projectsQuery } from '@/features/projects/api'
+import { personalItemsQuery, personalProjectsQuery, planQuery, projectsQuery } from '@/features/projects/api'
 import { BoardPage } from '@/features/projects/board-page'
 import { OverviewPage } from '@/features/projects/overview-page'
 import { PlanPage } from '@/features/projects/plan-page'
@@ -88,7 +88,12 @@ const tasksRoute = createRoute({
   getParentRoute: () => appRoute,
   id: 'tasks',
   validateSearch: (search): { task?: number } => ({ task: positiveInteger(search.task) }),
-  loader: ({ context }) => context.queryClient.ensureQueryData(openTasksQuery),
+  loader: ({ context: { queryClient } }) =>
+    Promise.all([
+      queryClient.ensureQueryData(openTasksQuery),
+      queryClient.ensureQueryData(personalProjectsQuery),
+      queryClient.ensureQueryData(personalItemsQuery),
+    ]),
   component: TasksLayout,
 })
 
@@ -132,7 +137,10 @@ const projectRoute = createRoute({
     },
     stringify: ({ projectId }) => ({ projectId: String(projectId) }),
   },
-  validateSearch: (search): { item?: number } => ({ item: positiveInteger(search.item) }),
+  validateSearch: (search): { item?: number; task?: number } => ({
+    item: positiveInteger(search.item),
+    task: positiveInteger(search.task),
+  }),
   loader: ({ context, params }) => context.queryClient.ensureQueryData(planQuery(params.projectId)),
   component: ProjectLayout,
 })

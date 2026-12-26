@@ -14,6 +14,7 @@ import {
 import { formatAgo, formatTimestamp } from '@/lib/dates'
 import { useDeleteItem, useUpdateItem, type Item, type Project } from './api'
 import { StatusMenu } from './item-row'
+import { ItemTasks } from './item-tasks'
 import { deletionNote } from './planning'
 import { ItemStatusMark } from './status'
 import { itemStatusLabel } from './status-labels'
@@ -21,10 +22,11 @@ import { itemStatusLabel } from './status-labels'
 interface ItemPanelProps {
   item: Item | undefined
   project: Project
+  onOpenTask: (id: number) => void
   onClose: () => void
 }
 
-export function ItemPanel({ item, project, onClose }: ItemPanelProps) {
+export function ItemPanel({ item, project, onOpenTask, onClose }: ItemPanelProps) {
   const [confirmingDelete, setConfirmingDelete] = useState(false)
 
   return (
@@ -49,6 +51,7 @@ export function ItemPanel({ item, project, onClose }: ItemPanelProps) {
           key={item.id}
           item={item}
           project={project}
+          onOpenTask={onOpenTask}
           confirmingDelete={confirmingDelete}
           onConfirmingDelete={setConfirmingDelete}
           onClose={onClose}
@@ -63,12 +66,20 @@ export function ItemPanel({ item, project, onClose }: ItemPanelProps) {
 interface ItemDetailsProps {
   item: Item
   project: Project
+  onOpenTask: (id: number) => void
   confirmingDelete: boolean
   onConfirmingDelete: (open: boolean) => void
   onClose: () => void
 }
 
-function ItemDetails({ item, project, confirmingDelete, onConfirmingDelete, onClose }: ItemDetailsProps) {
+function ItemDetails({
+  item,
+  project,
+  onOpenTask,
+  confirmingDelete,
+  onConfirmingDelete,
+  onClose,
+}: ItemDetailsProps) {
   const update = useUpdateItem(item.project_id)
   const remove = useDeleteItem(item.project_id)
   const milestone = project.milestones.find((entry) => entry.id === item.milestone_id)
@@ -117,6 +128,7 @@ function ItemDetails({ item, project, confirmingDelete, onConfirmingDelete, onCl
           </DropdownMenu>
         </Property>
       </dl>
+      {project.personal && <ItemTasks item={item} onOpenTask={onOpenTask} />}
       <p className="mt-6 text-sm leading-relaxed text-muted-foreground">
         {project.personal ? 'Added' : `Added by ${item.creator_name}`} on {formatTimestamp(item.created_at)}.
         <br />

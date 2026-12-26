@@ -1,5 +1,5 @@
 import { useState, type KeyboardEvent, type ReactNode } from 'react'
-import { AlignLeft, ArrowDown, ArrowUp, Ellipsis, Trash2 } from 'lucide-react'
+import { AlignLeft, ArrowDown, ArrowUp, Ellipsis, ListChecks, Trash2 } from 'lucide-react'
 import { cn } from 'cn'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { Button } from '@/components/ui/button'
@@ -16,7 +16,7 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { useDeleteItem, useUpdateItem, type Item, type ItemStatus, type Project } from './api'
+import { useDeleteItem, useItemContext, useUpdateItem, type Item, type ItemStatus, type Project } from './api'
 import { deletionNote } from './planning'
 import { ItemStatusMark } from './status'
 import { ITEM_STATUSES, itemStatusLabel } from './status-labels'
@@ -40,6 +40,23 @@ export function StatusMenu({ item, children }: { item: Item; children: ReactNode
         ))}
       </DropdownMenuContent>
     </DropdownMenu>
+  )
+}
+
+function TaskCount({ itemId, card }: { itemId: number; card: boolean }) {
+  const tasks = useItemContext(itemId)?.item.tasks
+  if (!tasks || tasks.total === 0) return null
+  return (
+    <span
+      className={cn(
+        'items-center gap-1 whitespace-nowrap text-muted-foreground',
+        card ? 'mt-1 flex text-xs' : 'ml-2 inline-flex text-sm',
+      )}
+    >
+      <ListChecks aria-hidden="true" className="size-3.5" />
+      {tasks.completed}/{tasks.total}
+      <span className="sr-only">tasks done</span>
+    </span>
   )
 }
 
@@ -118,6 +135,7 @@ export function ItemRow({ item, project, selected, card = false, onOpen, onMove 
           />
         )}
         {card && milestone && <span className="mt-1 block text-xs text-muted-foreground">{milestone.name}</span>}
+        {project.personal && <TaskCount itemId={item.id} card={card} />}
       </span>
       <span
         className="-my-1 -mr-1 opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100 has-data-[state=open]:opacity-100 pointer-coarse:opacity-100"

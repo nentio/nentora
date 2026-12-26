@@ -1,21 +1,27 @@
 import type { ReactNode } from 'react'
-import { X } from 'lucide-react'
+import { ArrowLeft, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { useMediaQuery } from '@/lib/use-media-query'
 
 interface DetailPanelProps {
   label: string
+  back?: { label: string; onClick: () => void }
   actions?: ReactNode
   onClose: () => void
   children: ReactNode
 }
 
-export function DetailPanel({ label, actions, onClose, children }: DetailPanelProps) {
+export function DetailPanel({ label, back, actions, onClose, children }: DetailPanelProps) {
   const docked = useMediaQuery('(min-width: 1024px)')
   const content = (
     <>
       <div className="flex h-12 shrink-0 items-center justify-end gap-1 px-3">
+        {back && (
+          <Button variant="ghost" size="sm" onClick={back.onClick} className="mr-auto min-w-0 text-muted-foreground">
+            <ArrowLeft /> <span className="truncate">{back.label}</span>
+          </Button>
+        )}
         {actions}
         <Button variant="ghost" size="icon-sm" onClick={onClose} aria-label="Close details">
           <X />

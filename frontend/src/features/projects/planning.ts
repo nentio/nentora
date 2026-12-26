@@ -1,6 +1,6 @@
-import type { Item, Milestone, PersonalItem, Progress, Project } from './api'
+import type { Item, ItemStatus, Milestone, PersonalItem, Progress, Project } from './api'
 
-export interface ItemContext {
+interface ItemContext {
   item: PersonalItem
   project: Project
   milestone: Milestone | undefined
@@ -53,6 +53,16 @@ export function linkableItems(items: PersonalItem[], project: Project, linkedId:
       item.project_id === project.id &&
       (item.id === linkedId ||
         (project.archived_at === null && item.status !== 'completed' && item.status !== 'discarded')),
+  )
+}
+
+export function suggestsCompletion(status: ItemStatus, tasks: PersonalItem['tasks'] | undefined): boolean {
+  return (
+    tasks !== undefined &&
+    tasks.total > 0 &&
+    tasks.completed === tasks.total &&
+    status !== 'completed' &&
+    status !== 'discarded'
   )
 }
 
