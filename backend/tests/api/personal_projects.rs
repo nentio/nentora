@@ -125,12 +125,16 @@ async fn personal_projects_do_not_exist_for_anyone_else() {
             stranger
                 .patch(&milestone, json!({ "completed": true }))
                 .await,
-            stranger.post(&format!("{milestone}/move"), json!({})).await,
+            stranger
+                .post(&format!("{milestone}/move"), json!({ "after_id": 999_999 }))
+                .await,
             stranger.delete(&milestone).await,
             stranger
                 .patch(&item, json!({ "status": "completed" }))
                 .await,
-            stranger.post(&format!("{item}/move"), json!({})).await,
+            stranger
+                .post(&format!("{item}/move"), json!({ "after_id": 999_999 }))
+                .await,
             stranger.delete(&item).await,
         ] {
             assert_eq!(reply.status, StatusCode::NOT_FOUND);
