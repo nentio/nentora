@@ -276,6 +276,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/personal/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_personal_items"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/personal/items/{id}/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_item_tasks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/personal/projects": {
         parameters: {
             query?: never;
@@ -543,6 +575,8 @@ export interface components {
             deadline?: string | null;
             description?: string;
             /** Format: int64 */
+            item_id?: number | null;
+            /** Format: int64 */
             parent_id?: number | null;
             priority?: components["schemas"]["Priority"];
             recurrence?: components["schemas"]["Recurrence"] | null;
@@ -621,6 +655,17 @@ export interface components {
         };
         PasswordConfirmation: {
             password: string;
+        };
+        PersonalItem: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            milestone_id: number | null;
+            /** Format: int64 */
+            project_id: number;
+            status: components["schemas"]["ItemStatus"];
+            tasks: components["schemas"]["TaskProgress"];
+            title: string;
         };
         /** @enum {string} */
         Priority: "none" | "low" | "medium" | "high";
@@ -719,6 +764,8 @@ export interface components {
             description: string;
             /** Format: int64 */
             id: number;
+            /** Format: int64 */
+            item_id: number | null;
             priority: components["schemas"]["Priority"];
             recurrence: components["schemas"]["Recurrence"] | null;
             /** Format: date */
@@ -726,6 +773,12 @@ export interface components {
             subtasks: components["schemas"]["Subtask"][];
             title: string;
             updated_at: components["schemas"]["Timestamp"];
+        };
+        TaskProgress: {
+            /** Format: int64 */
+            completed: number;
+            /** Format: int64 */
+            total: number;
         };
         TemporaryPassword: {
             temporary_password: string;
@@ -770,6 +823,8 @@ export interface components {
             /** Format: date */
             deadline?: string | null;
             description?: string | null;
+            /** Format: int64 */
+            item_id?: number | null;
             priority?: components["schemas"]["Priority"] | null;
             recurrence?: components["schemas"]["Recurrence"] | null;
             /** Format: date */
@@ -1476,6 +1531,64 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Project"];
+                };
+            };
+            /** @description Structured error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_personal_items: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonalItem"][];
+                };
+            };
+            /** @description Structured error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_item_tasks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Task"][];
                 };
             };
             /** @description Structured error */

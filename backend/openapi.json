@@ -785,6 +785,75 @@
         }
       }
     },
+    "/api/v1/personal/items": {
+      "get": {
+        "operationId": "list_personal_items",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PersonalItem"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Structured error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/personal/items/{id}/tasks": {
+      "get": {
+        "operationId": "list_item_tasks",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Task"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Structured error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/personal/projects": {
       "get": {
         "operationId": "list_personal_projects",
@@ -1757,6 +1826,13 @@
           "description": {
             "type": "string"
           },
+          "item_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
           "parent_id": {
             "type": [
               "integer",
@@ -2067,6 +2143,43 @@
           }
         },
         "additionalProperties": false
+      },
+      "PersonalItem": {
+        "type": "object",
+        "required": [
+          "id",
+          "project_id",
+          "milestone_id",
+          "title",
+          "status",
+          "tasks"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "milestone_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "project_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ItemStatus"
+          },
+          "tasks": {
+            "$ref": "#/components/schemas/TaskProgress"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
       },
       "Priority": {
         "type": "string",
@@ -2432,6 +2545,7 @@
           "scheduled_date",
           "deadline",
           "recurrence",
+          "item_id",
           "completed_at",
           "created_at",
           "updated_at",
@@ -2465,6 +2579,13 @@
             "type": "integer",
             "format": "int64"
           },
+          "item_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
           "priority": {
             "$ref": "#/components/schemas/Priority"
           },
@@ -2496,6 +2617,23 @@
           },
           "updated_at": {
             "$ref": "#/components/schemas/Timestamp"
+          }
+        }
+      },
+      "TaskProgress": {
+        "type": "object",
+        "required": [
+          "completed",
+          "total"
+        ],
+        "properties": {
+          "completed": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },
@@ -2699,6 +2837,13 @@
               "string",
               "null"
             ]
+          },
+          "item_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
           },
           "priority": {
             "oneOf": [

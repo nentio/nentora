@@ -4,6 +4,7 @@ mod milestones;
 mod model;
 mod service;
 
+pub use items::is_personal as is_personal_item;
 use utoipa_axum::{router::OpenApiRouter, routes};
 
 use crate::api::AppState;
@@ -15,6 +16,7 @@ pub fn routes() -> OpenApiRouter<AppState> {
             handlers::list_personal_projects,
             handlers::create_personal_project
         ))
+        .routes(routes!(handlers::list_personal_items))
         .routes(routes!(
             handlers::get_project,
             handlers::update_project,

@@ -1,7 +1,7 @@
 use sqlx::{SqliteConnection, SqlitePool, types::Json};
 
 use super::{
-    model::{CreateItem, Item, MoveItem, UpdateItem},
+    model::{CreateItem, Item, MoveItem, PersonalItem, UpdateItem},
     service::load_visible,
 };
 use crate::{
@@ -20,6 +20,38 @@ pub async fn list(connection: &mut SqliteConnection, project_id: i64) -> ApiResu
     )
     .bind(project_id)
     .fetch_all(connection)
+    .await?)
+}
+
+pub async fn list_personal(pool: &SqlitePool, owner_id: i64) -> ApiResult<Vec<PersonalItem>> {
+    Ok(sqlx::query_as(
+        "SELECT item.id, item.project_id, item.milestone_id, item.title, item.status,
+                count(task.completed_at) AS completed, count(task.id) AS total
+         FROM projects
+         JOIN project_items AS item ON item.project_id = projects.id
+         LEFT JOIN personal_tasks AS task ON task.item_id = item.id AND task.next_occurrence_id IS NULL
+         WHERE projects.owner_id = ?
+         GROUP BY item.id ORDER BY item.project_id, item.position",
+    )
+    .bind(owner_id)
+    .fetch_all(pool)
+    .await?)
+}
+
+pub async fn is_personal(
+    connection: &mut SqliteConnection,
+    owner_id: i64,
+    id: i64,
+) -> ApiResult<bool> {
+    Ok(sqlx::query_scalar(
+        "SELECT EXISTS (
+             SELECT 1 FROM project_items AS item JOIN projects ON projects.id = item.project_id
+             WHERE item.id = ? AND projects.owner_id = ?
+         )",
+    )
+    .bind(id)
+    .bind(owner_id)
+    .fetch_one(connection)
     .await?)
 }
 

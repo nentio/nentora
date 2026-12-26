@@ -13,6 +13,7 @@ function task(id: number, fields: Partial<Task>): Task {
     scheduled_date: null,
     deadline: null,
     recurrence: null,
+    item_id: null,
     completed_at: null,
     created_at: '2026-12-01T09:00:00Z',
     updated_at: '2026-12-01T09:00:00Z',

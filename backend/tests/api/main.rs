@@ -5,4 +5,5 @@ mod migrations;
 mod personal_projects;
 mod projects;
 mod support;
+mod task_items;
 mod tasks;

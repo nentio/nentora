@@ -31,6 +31,8 @@ pub struct Task {
     #[schema(required)]
     pub recurrence: Option<Recurrence>,
     #[schema(required)]
+    pub item_id: Option<i64>,
+    #[schema(required)]
     pub completed_at: Option<Timestamp>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
@@ -57,6 +59,7 @@ pub struct CreateTask {
     pub scheduled_date: Option<Date>,
     pub deadline: Option<Date>,
     pub recurrence: Option<Recurrence>,
+    pub item_id: Option<i64>,
 }
 
 #[derive(Deserialize, ToSchema)]
@@ -71,6 +74,8 @@ pub struct UpdateTask {
     pub deadline: Option<Option<Date>>,
     #[serde(default, deserialize_with = "nullable")]
     pub recurrence: Option<Option<Recurrence>>,
+    #[serde(default, deserialize_with = "nullable")]
+    pub item_id: Option<Option<i64>>,
 }
 
 #[derive(Deserialize, ToSchema)]

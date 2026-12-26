@@ -55,16 +55,16 @@ async fn existing_projects_stay_shared_and_existing_tasks_stay_independent() {
             .await
             .unwrap();
     assert_eq!(item, (7, 8, "Offline support".to_owned()));
-    let tasks: Vec<(i64, Option<i64>, String)> =
-        sqlx::query_as("SELECT id, parent_id, title FROM personal_tasks ORDER BY id")
+    let tasks: Vec<(i64, Option<i64>, String, Option<i64>)> =
+        sqlx::query_as("SELECT id, parent_id, title, item_id FROM personal_tasks ORDER BY id")
             .fetch_all(&after)
             .await
             .unwrap();
     assert_eq!(
         tasks,
         [
-            (10, None, "Trip".to_owned()),
-            (11, Some(10), "Pack".to_owned())
+            (10, None, "Trip".to_owned(), None),
+            (11, Some(10), "Pack".to_owned(), None)
         ]
     );
     let violations = sqlx::query("PRAGMA foreign_key_check")

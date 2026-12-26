@@ -30,6 +30,15 @@ pub async fn list_completed_tasks(
     ))
 }
 
+#[utoipa::path(get, path = "/personal/items/{id}/tasks", params(("id" = i64, Path)), responses((status = 200, body = Vec<Task>)))]
+pub async fn list_item_tasks(
+    State(state): State<AppState>,
+    user: CurrentUser,
+    Path(id): Path<i64>,
+) -> ApiResult<Json<Vec<Task>>> {
+    Ok(Json(service::list_for_item(&state.db, user.id, id).await?))
+}
+
 #[utoipa::path(post, path = "/tasks", request_body = CreateTask, responses((status = 201, body = Task)))]
 pub async fn create_task(
     State(state): State<AppState>,

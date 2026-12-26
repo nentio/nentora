@@ -3,8 +3,8 @@ use axum::{extract::State, http::StatusCode};
 use super::{
     items, milestones,
     model::{
-        CreateItem, CreateMilestone, CreateProject, Item, MoveItem, MoveMilestone, Project,
-        ProjectPlan, UpdateItem, UpdateMilestone, UpdateProject,
+        CreateItem, CreateMilestone, CreateProject, Item, MoveItem, MoveMilestone, PersonalItem,
+        Project, ProjectPlan, UpdateItem, UpdateMilestone, UpdateProject,
     },
     service,
 };
@@ -49,6 +49,14 @@ pub async fn create_personal_project(
 ) -> ApiResult<(StatusCode, Json<Project>)> {
     let created = service::create(&state.db, user.id, Some(user.id), request).await?;
     Ok((StatusCode::CREATED, Json(created)))
+}
+
+#[utoipa::path(get, path = "/personal/items", responses((status = 200, body = Vec<PersonalItem>)))]
+pub async fn list_personal_items(
+    State(state): State<AppState>,
+    user: CurrentUser,
+) -> ApiResult<Json<Vec<PersonalItem>>> {
+    Ok(Json(items::list_personal(&state.db, user.id).await?))
 }
 
 #[utoipa::path(get, path = "/projects/{id}", params(("id" = i64, Path)), responses((status = 200, body = ProjectPlan)))]

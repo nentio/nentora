@@ -78,6 +78,24 @@ pub struct Item {
     pub updated_at: Timestamp,
 }
 
+#[derive(Clone, Copy, Debug, Default, Serialize, ToSchema, sqlx::FromRow)]
+pub struct TaskProgress {
+    pub completed: i64,
+    pub total: i64,
+}
+
+#[derive(Serialize, ToSchema, sqlx::FromRow)]
+pub struct PersonalItem {
+    pub id: i64,
+    pub project_id: i64,
+    #[schema(required)]
+    pub milestone_id: Option<i64>,
+    pub title: String,
+    pub status: ItemStatus,
+    #[sqlx(flatten)]
+    pub tasks: TaskProgress,
+}
+
 #[derive(Serialize, ToSchema)]
 pub struct ProjectPlan {
     pub project: Project,
