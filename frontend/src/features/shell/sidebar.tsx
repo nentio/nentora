@@ -73,7 +73,7 @@ export function Sidebar({ collapsed, onToggle, onSearch, onShowShortcuts }: Side
         <Entry collapsed={collapsed} label="New task" icon={<Plus />} hint="N" onClick={captureTask} />
         <Entry collapsed={collapsed} label="Search" icon={<Search />} hint="⌘K" onClick={onSearch} />
       </div>
-      <nav aria-label="Main" className="mt-5 grid min-h-0 flex-1 content-start gap-5 overflow-y-auto">
+      <nav aria-label="Main" className="mt-5 grid min-h-0 flex-1 grid-cols-1 content-start gap-5 overflow-y-auto">
         <Group title="Personal" collapsed={collapsed}>
           {PERSONAL.map((destination) => (
             <Entry
@@ -122,7 +122,7 @@ export function Sidebar({ collapsed, onToggle, onSearch, onShowShortcuts }: Side
 
 function Group({ title, collapsed, children }: { title: string; collapsed: boolean; children: ReactNode }) {
   return (
-    <section aria-label={title} className="grid gap-px">
+    <section aria-label={title} className="grid grid-cols-1 gap-px">
       {collapsed ? (
         <div className="mx-2 mb-1 border-t" />
       ) : (
@@ -137,7 +137,7 @@ function ProjectLinks({ projects }: { projects: Project[] }) {
   const current = projects.filter((project) => !project.archived_at && project.status !== 'completed')
   if (current.length === 0) return null
   return (
-    <div className="mt-1.5 grid gap-px">
+    <div className="mt-1.5 grid grid-cols-1 gap-px">
       {current.map((project) => (
         <Entry
           key={project.id}
