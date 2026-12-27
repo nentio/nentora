@@ -250,6 +250,29 @@ test('opens the planner when personal projects cannot be loaded', async ({ page,
   await expect(row(page, 'Read the paper')).toBeVisible()
 })
 
+test('lists every task that is added to an item in quick succession', async ({ page, member }) => {
+  expect(member).toBeTruthy()
+  const { projectId, itemId } = await planReplay(page)
+  await page.goto(`/projects/${projectId}?item=${itemId}`)
+  const tasks = itemPanel(page).getByRole('region', { name: 'Tasks' })
+  await tasks.getByRole('button', { name: 'Add a task' }).click()
+  let refreshed = () => {}
+  const refresh = new Promise<void>((resolve) => (refreshed = resolve))
+  await page.route('**/api/v1/personal/items/*/tasks', async (route) => {
+    const response = await route.fetch()
+    refreshed()
+    await new Promise((resolve) => setTimeout(resolve, 1000))
+    await route.fulfill({ response })
+  })
+  await tasks.getByLabel('Task title').fill('Research sampling')
+  await page.keyboard.press('Enter')
+  await refresh
+  await tasks.getByLabel('Task title').fill('Review the buffer')
+  await page.keyboard.press('Enter')
+  await expect(row(page, 'Research sampling')).toBeVisible()
+  await expect(row(page, 'Review the buffer')).toBeVisible()
+})
+
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
 
