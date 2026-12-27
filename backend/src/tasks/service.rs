@@ -209,8 +209,11 @@ pub async fn list_for_item(pool: &SqlitePool, owner_id: i64, item_id: i64) -> Ap
         return Err(ApiError::NotFound);
     }
     let tasks: Vec<TaskRow> = sqlx::query_as(
-        "SELECT * FROM personal_tasks
-         WHERE owner_id = ? AND item_id = ? AND next_occurrence_id IS NULL
+        "SELECT * FROM personal_tasks AS task
+         WHERE owner_id = ? AND item_id = ? AND NOT EXISTS (
+             SELECT 1 FROM personal_tasks AS next
+             WHERE next.id = task.next_occurrence_id AND next.item_id = task.item_id
+         )
          ORDER BY completed_at IS NOT NULL, completed_at DESC, position",
     )
     .bind(owner_id)

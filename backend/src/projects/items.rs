@@ -29,7 +29,10 @@ pub async fn list_personal(pool: &SqlitePool, owner_id: i64) -> ApiResult<Vec<Pe
                 count(task.completed_at) AS completed, count(task.id) AS total
          FROM projects
          JOIN project_items AS item ON item.project_id = projects.id
-         LEFT JOIN personal_tasks AS task ON task.item_id = item.id AND task.next_occurrence_id IS NULL
+         LEFT JOIN personal_tasks AS task ON task.item_id = item.id AND NOT EXISTS (
+             SELECT 1 FROM personal_tasks AS next
+             WHERE next.id = task.next_occurrence_id AND next.item_id = task.item_id
+         )
          WHERE projects.owner_id = ?
          GROUP BY item.id ORDER BY item.project_id, item.position",
     )

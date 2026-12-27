@@ -223,6 +223,38 @@ async fn the_next_occurrence_keeps_the_association_and_the_series_counts_once() 
 }
 
 #[tokio::test]
+async fn a_finished_occurrence_stays_in_its_item_when_the_series_moves_on() {
+    let app = TestApp::new().await;
+    let mira = app.member("mira").await;
+    let (project, replay) = personal_item(&mira, "Experience Replay").await;
+    let book = item(&mira, project, json!({ "title": "Opening book" })).await;
+    let id = task(
+        &mira,
+        json!({
+            "title": "Check training run", "item_id": replay, "scheduled_date": today(),
+            "recurrence": { "frequency": "daily", "interval": 1 }
+        }),
+    )
+    .await;
+    complete(&mira, id).await;
+    let next = mira.get("/tasks").await.body[0]["id"].as_i64().unwrap();
+
+    for target in [json!(book), Value::Null] {
+        mira.patch(&format!("/tasks/{next}"), json!({ "item_id": target }))
+            .await;
+        assert_eq!(progress(&mira, replay).await, (1, 1));
+        assert_eq!(item_tasks(&mira, replay).await[0]["id"], id);
+    }
+    mira.patch(&format!("/tasks/{next}"), json!({ "item_id": replay }))
+        .await;
+    mira.patch(&format!("/tasks/{id}"), json!({ "item_id": book }))
+        .await;
+    assert_eq!(progress(&mira, book).await, (1, 1));
+    assert_eq!(item_tasks(&mira, book).await[0]["id"], id);
+    assert_eq!(progress(&mira, replay).await, (0, 1));
+}
+
+#[tokio::test]
 async fn a_series_goes_on_without_its_deleted_item() {
     let app = TestApp::new().await;
     let mira = app.member("mira").await;
