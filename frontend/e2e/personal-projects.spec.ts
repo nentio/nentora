@@ -272,9 +272,33 @@ test('keeps loading a page while a task is captured', async ({ page, member }) =
   await expect(page.getByRole('heading', { name: 'Completed', level: 1 })).toBeVisible()
 })
 
+test('lists a task that is added while the tasks of an item are loading', async ({ page, member }) => {
+  expect(member).toBeTruthy()
+  const { projectId, itemId } = await planReplay(page)
+  await page.route('**/api/v1/personal/items/*/tasks', async (route) => {
+    const response = await route.fetch()
+    await new Promise((resolve) => setTimeout(resolve, 1500))
+    await route.fulfill({ response })
+  })
+  await page.goto(`/projects/${projectId}?item=${itemId}`)
+  const tasks = itemPanel(page).getByRole('region', { name: 'Tasks' })
+  await expect(tasks.getByText('Loading tasks…')).toBeVisible()
+  await tasks.getByRole('button', { name: 'Add a task' }).click()
+  await tasks.getByLabel('Task title').fill('Research sampling')
+  await page.keyboard.press('Enter')
+  await expect(row(page, 'Research sampling')).toBeVisible()
+})
+
 test('lists every task that is added to an item in quick succession', async ({ page, member }) => {
   expect(member).toBeTruthy()
   const { projectId, itemId } = await planReplay(page)
+  await page.route(
+    (url) => url.pathname === '/api/v1/tasks',
+    async (route) => {
+      if (route.request().method() === 'GET') await new Promise((resolve) => setTimeout(resolve, 3000))
+      await route.continue()
+    },
+  )
   await page.goto(`/projects/${projectId}?item=${itemId}`)
   const tasks = itemPanel(page).getByRole('region', { name: 'Tasks' })
   await tasks.getByRole('button', { name: 'Add a task' }).click()

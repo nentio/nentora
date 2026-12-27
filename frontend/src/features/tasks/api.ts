@@ -10,7 +10,7 @@ import { personalItemsQuery } from '@/features/projects/api'
 import { api, unwrap, type Schemas } from '@/lib/api/client'
 import { fromIso, toIso, type IsoDate } from '@/lib/dates'
 import { placeAfter } from '@/lib/ordering'
-import { refreshWhenIdle, TASKS } from '@/lib/query'
+import { refresh, refreshWhenIdle, TASKS } from '@/lib/query'
 
 export type Task = Schemas['Task']
 export type Subtask = Schemas['Subtask']
@@ -61,9 +61,9 @@ export const completedHistoryQuery = infiniteQueryOptions({
 
 type OptimisticChange<Variables> = (tasks: Task[], variables: Variables) => Task[]
 
-function refresh(queryClient: QueryClient) {
-  void queryClient.invalidateQueries({ queryKey: personalItemsQuery.queryKey })
-  return refreshWhenIdle(queryClient, TASKS)
+function refreshTasks(queryClient: QueryClient) {
+  void refresh(queryClient, personalItemsQuery.queryKey)
+  void refreshWhenIdle(queryClient, TASKS)
 }
 
 function useTaskMutation<Variables extends { id: number }, Result>(
@@ -99,7 +99,7 @@ function useTaskMutation<Variables extends { id: number }, Result>(
       for (const [key, list] of previous?.itemLists ?? []) queryClient.setQueryData(key, list)
       for (const [key, detail] of previous?.details ?? []) queryClient.setQueryData(key, detail)
     },
-    onSettled: () => refresh(queryClient),
+    onSettled: () => refreshTasks(queryClient),
   })
 }
 
@@ -125,8 +125,6 @@ export function useCreateTask() {
   return useMutation({
     mutationKey: TASKS,
     mutationFn: (body: Schemas['CreateTask']) => unwrap(api.POST('/api/v1/tasks', { body })),
-    onMutate: () =>
-      queryClient.cancelQueries({ queryKey: TASKS, predicate: (query) => query.state.data !== undefined }),
     onSuccess: (task) => {
       queryClient.setQueryData(openTasksQuery.queryKey, (open) =>
         open?.some((other) => other.id === task.id)
@@ -134,7 +132,7 @@ export function useCreateTask() {
           : open && [...open, task],
       )
     },
-    onSettled: () => refresh(queryClient),
+    onSettled: () => refreshTasks(queryClient),
   })
 }
 

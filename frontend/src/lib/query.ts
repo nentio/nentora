@@ -11,10 +11,20 @@ declare module '@tanstack/react-query' {
 export const PROJECTS = ['projects'] as const
 export const TASKS = ['tasks'] as const
 
-export function refreshWhenIdle(queryClient: QueryClient, queryKey: QueryKey) {
-  if (queryClient.isMutating({ mutationKey: queryKey }) === 1) {
-    return queryClient.invalidateQueries({ queryKey })
+export function refresh(queryClient: QueryClient, queryKey: QueryKey) {
+  const firstLoads = queryClient.getQueryCache().findAll({
+    queryKey,
+    predicate: ({ state }) => state.data === undefined && state.fetchStatus !== 'idle',
+  })
+  for (const query of firstLoads) {
+    void query.cancel({ silent: true })
+    query.fetch().catch(() => undefined)
   }
+  return queryClient.invalidateQueries({ queryKey })
+}
+
+export function refreshWhenIdle(queryClient: QueryClient, queryKey: QueryKey) {
+  if (queryClient.isMutating({ mutationKey: queryKey }) === 1) return refresh(queryClient, queryKey)
 }
 
 export function createQueryClient(onLockedOut: (reason: 'signed-out' | 'password-change') => void) {
