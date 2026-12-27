@@ -125,8 +125,10 @@ export function useCreateTask() {
   return useMutation({
     mutationKey: TASKS,
     mutationFn: (body: Schemas['CreateTask']) => unwrap(api.POST('/api/v1/tasks', { body })),
-    onSuccess: (task) => {
-      queryClient.setQueryData(openTasksQuery.queryKey, (open) =>
+    onSuccess: async (task) => {
+      const { queryKey } = openTasksQuery
+      await queryClient.cancelQueries({ queryKey, predicate: ({ state }) => state.data !== undefined })
+      queryClient.setQueryData(queryKey, (open) =>
         open?.some((other) => other.id === task.id)
           ? open.map((other) => (other.id === task.id ? task : other))
           : open && [...open, task],
