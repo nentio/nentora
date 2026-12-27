@@ -202,7 +202,7 @@ function ProjectItem({ itemId, onChange }: { itemId: number | null; onChange: (i
     <div className="flex items-center gap-1">
       <div className="min-w-0">
         <ItemPicker value={itemId} onChange={onChange}>
-          <PropertyButton icon={<FolderKanban />} empty={!context}>
+          <PropertyButton icon={<FolderKanban />} empty={itemId === null}>
             {context ? (
               <span className="min-w-0">
                 <span className="block truncate">{context.item.title}</span>
@@ -210,8 +210,10 @@ function ProjectItem({ itemId, onChange }: { itemId: number | null; onChange: (i
                   {[context.project.name, context.milestone?.name].filter(Boolean).join(' / ')}
                 </span>
               </span>
-            ) : (
+            ) : itemId === null ? (
               'No project'
+            ) : (
+              'Linked item'
             )}
           </PropertyButton>
         </ItemPicker>

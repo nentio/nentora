@@ -244,10 +244,13 @@ test('explains when the project items cannot be loaded', async ({ page, member }
 
 test('opens the planner when personal projects cannot be loaded', async ({ page, member }) => {
   expect(member).toBeTruthy()
-  await post(page, '/tasks', { title: 'Read the paper' })
+  const { itemId } = await planReplay(page)
+  await post(page, '/tasks', { title: 'Read the paper', item_id: itemId })
   await page.route(/\/api\/v1\/personal\/(items|projects)$/, (route) => route.fulfill({ status: 400, json: {} }))
   await page.goto('/inbox')
-  await expect(row(page, 'Read the paper')).toBeVisible()
+  await row(page, 'Read the paper').click()
+  await expect(taskPanel(page).getByRole('button', { name: 'Linked item' })).toBeVisible()
+  await expect(taskPanel(page).getByText('No project')).toBeHidden()
 })
 
 test('lists every task that is added to an item in quick succession', async ({ page, member }) => {
