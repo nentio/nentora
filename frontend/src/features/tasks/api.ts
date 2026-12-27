@@ -125,7 +125,8 @@ export function useCreateTask() {
   return useMutation({
     mutationKey: TASKS,
     mutationFn: (body: Schemas['CreateTask']) => unwrap(api.POST('/api/v1/tasks', { body })),
-    onMutate: () => queryClient.cancelQueries({ queryKey: TASKS }),
+    onMutate: () =>
+      queryClient.cancelQueries({ queryKey: TASKS, predicate: (query) => query.state.data !== undefined }),
     onSuccess: (task) => {
       queryClient.setQueryData(openTasksQuery.queryKey, (open) =>
         open?.some((other) => other.id === task.id)

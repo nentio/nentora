@@ -253,6 +253,25 @@ test('opens the planner when personal projects cannot be loaded', async ({ page,
   await expect(taskPanel(page).getByText('No project')).toBeHidden()
 })
 
+test('keeps loading a page while a task is captured', async ({ page, member }) => {
+  expect(member).toBeTruthy()
+  await page.route(
+    (url) => url.pathname === '/api/v1/tasks/completed' && !url.searchParams.has('since'),
+    async (route) => {
+      const response = await route.fetch()
+      await new Promise((resolve) => setTimeout(resolve, 2000))
+      await route.fulfill({ response })
+    },
+  )
+  const request = page.waitForRequest((sent) => sent.url().endsWith('/api/v1/tasks/completed'))
+  await page.getByRole('link', { name: 'Completed', exact: true }).click()
+  await request
+  await page.keyboard.press('n')
+  await page.getByLabel('Task title').fill('Read the paper')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('heading', { name: 'Completed', level: 1 })).toBeVisible()
+})
+
 test('lists every task that is added to an item in quick succession', async ({ page, member }) => {
   expect(member).toBeTruthy()
   const { projectId, itemId } = await planReplay(page)
