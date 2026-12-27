@@ -269,16 +269,24 @@ async fn a_series_counts_once_after_deleting_a_finished_occurrence() {
     .await;
     complete(&mira, first).await;
     let second = mira.get("/tasks").await.body[0]["id"].as_i64().unwrap();
+    mira.patch(
+        &format!("/tasks/{second}"),
+        json!({ "description": "Compare both runs" }),
+    )
+    .await;
     complete(&mira, second).await;
-    let open = mira.get("/tasks").await.body;
     mira.delete(&format!("/tasks/{second}")).await;
+    let open = mira.get("/tasks").await.body;
     assert_eq!(progress(&mira, replay).await, (0, 1));
     assert_eq!(item_tasks(&mira, replay).await, open);
 
     mira.post_empty(&format!("/tasks/{first}/reopen")).await;
-    let open = mira.get("/tasks").await.body;
-    assert_eq!(open.as_array().unwrap().len(), 1);
-    assert_eq!(open[0]["id"], first);
+    let reopened = mira.get(&format!("/tasks/{first}")).await.body;
+    assert_eq!(reopened["recurrence"], Value::Null);
+    let kept = mira.get(&format!("/tasks/{}", open[0]["id"])).await;
+    assert_eq!(kept.status, StatusCode::OK);
+    assert_eq!(kept.body["description"], "Compare both runs");
+    assert_ne!(kept.body["recurrence"], Value::Null);
 }
 
 #[tokio::test]

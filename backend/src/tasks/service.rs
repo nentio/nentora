@@ -423,14 +423,17 @@ pub async fn delete(pool: &SqlitePool, owner_id: i64, id: i64) -> ApiResult<()> 
     if let Some(parent_id) = task.parent_id {
         touch(&mut transaction, parent_id).await?;
     }
-    sqlx::query(
-        "UPDATE personal_tasks SET next_occurrence_id = ? WHERE next_occurrence_id = ? AND owner_id = ?",
-    )
-    .bind(task.next_occurrence_id)
-    .bind(id)
-    .bind(owner_id)
-    .execute(&mut *transaction)
-    .await?;
+    if let Some(next_id) = task.next_occurrence_id {
+        sqlx::query(
+            "UPDATE personal_tasks SET next_occurrence_id = ? WHERE next_occurrence_id = ? AND owner_id = ?",
+        )
+        .bind(next_id)
+        .bind(id)
+        .bind(owner_id)
+        .execute(&mut *transaction)
+        .await?;
+        touch(&mut transaction, next_id).await?;
+    }
     sqlx::query("DELETE FROM personal_tasks WHERE id = ? AND owner_id = ?")
         .bind(id)
         .bind(owner_id)
