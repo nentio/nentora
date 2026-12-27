@@ -4,7 +4,7 @@ use time::{Date, Duration, OffsetDateTime};
 
 use crate::support::{Client, TestApp, titles};
 
-fn today() -> Date {
+pub fn today() -> Date {
     OffsetDateTime::now_utc().date()
 }
 
@@ -18,7 +18,7 @@ async fn create(client: &Client<'_>, payload: Value) -> i64 {
     reply.body["id"].as_i64().unwrap()
 }
 
-async fn complete(client: &Client<'_>, id: i64) -> Value {
+pub async fn complete(client: &Client<'_>, id: i64) -> Value {
     let reply = client
         .post(
             &format!("/tasks/{id}/complete"),

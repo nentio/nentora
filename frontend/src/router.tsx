@@ -13,12 +13,12 @@ import { accountsQuery } from '@/features/admin/api'
 import { FirstPasswordPage } from '@/features/auth/first-password-page'
 import { LoginPage } from '@/features/auth/login-page'
 import { profileQuery } from '@/features/auth/session'
-import { planQuery, projectsQuery } from '@/features/projects/api'
+import { personalItemsQuery, personalProjectsQuery, planQuery, projectsQuery } from '@/features/projects/api'
 import { BoardPage } from '@/features/projects/board-page'
 import { OverviewPage } from '@/features/projects/overview-page'
 import { PlanPage } from '@/features/projects/plan-page'
 import { ProjectLayout } from '@/features/projects/project-layout'
-import { ProjectsPage } from '@/features/projects/projects-page'
+import { PersonalProjectsPage, ProjectsPage } from '@/features/projects/projects-page'
 import { SettingsPage } from '@/features/settings/settings-page'
 import { AppShell } from '@/features/shell/app-shell'
 import { completedHistoryQuery, openTasksQuery } from '@/features/tasks/api'
@@ -88,7 +88,11 @@ const tasksRoute = createRoute({
   getParentRoute: () => appRoute,
   id: 'tasks',
   validateSearch: (search): { task?: number } => ({ task: positiveInteger(search.task) }),
-  loader: ({ context }) => context.queryClient.ensureQueryData(openTasksQuery),
+  loader: ({ context: { queryClient } }) => {
+    void queryClient.prefetchQuery(personalProjectsQuery)
+    void queryClient.prefetchQuery(personalItemsQuery)
+    return queryClient.ensureQueryData(openTasksQuery)
+  },
   component: TasksLayout,
 })
 
@@ -114,6 +118,12 @@ const projectsRoute = createRoute({
   loader: ({ context }) => context.queryClient.ensureQueryData(projectsQuery),
   component: ProjectsPage,
 })
+const personalProjectsRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/personal/projects',
+  loader: ({ context }) => context.queryClient.ensureQueryData(personalProjectsQuery),
+  component: PersonalProjectsPage,
+})
 
 const projectRoute = createRoute({
   getParentRoute: () => appRoute,
@@ -126,7 +136,10 @@ const projectRoute = createRoute({
     },
     stringify: ({ projectId }) => ({ projectId: String(projectId) }),
   },
-  validateSearch: (search): { item?: number } => ({ item: positiveInteger(search.item) }),
+  validateSearch: (search): { item?: number; task?: number } => ({
+    item: positiveInteger(search.item),
+    task: positiveInteger(search.task),
+  }),
   loader: ({ context, params }) => context.queryClient.ensureQueryData(planQuery(params.projectId)),
   component: ProjectLayout,
 })
@@ -152,6 +165,7 @@ const routeTree = rootRoute.addChildren([
     tasksRoute.addChildren([inboxRoute, todayRoute, upcomingRoute, completedRoute]),
     overviewRoute,
     projectsRoute,
+    personalProjectsRoute,
     projectRoute.addChildren([planRoute, boardRoute]),
     settingsRoute,
     administrationRoute,

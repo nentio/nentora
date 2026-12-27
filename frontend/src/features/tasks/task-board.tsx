@@ -8,7 +8,7 @@ import { groupContaining, neighbourMove, resolveDrop } from '@/lib/ordering'
 import { openTasksQuery, useMoveTask, useUpdateTask, type Task } from './api'
 import { dayFromDropId } from './scheduling'
 import { useSelectedTask } from './selection'
-import { TaskComposer } from './task-composer'
+import { AddTaskButton, TaskComposer } from './task-composer'
 import { TaskRow } from './task-row'
 import { WeekRail } from './week-rail'
 
@@ -99,14 +99,7 @@ function Section({ section, ids, children }: { section: TaskSection; ids: number
       </SortableGroup>
       {composer && composing && <TaskComposer defaultDate={composer.date} onDone={() => setComposing(false)} />}
       {composer && !composing && !composer.compact && (
-        <button
-          type="button"
-          onClick={() => setComposing(true)}
-          className="flex h-9 w-full items-center gap-3 rounded-md px-2.5 text-muted-foreground hover:bg-accent/60 hover:text-foreground"
-        >
-          <Plus className="size-[18px]" />
-          Add a task
-        </button>
+        <AddTaskButton onClick={() => setComposing(true)} />
       )}
     </section>
   )

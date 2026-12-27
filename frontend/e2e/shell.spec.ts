@@ -23,6 +23,26 @@ test('loads a page again after a failure', async ({ page, member }) => {
   await expect(page.getByRole('heading', { name: 'Completed', level: 1 })).toBeVisible()
 })
 
+test('shows a completion when the details were read before it was saved', async ({ page, member }) => {
+  expect(member).toBeTruthy()
+  await page.keyboard.press('n')
+  await page.getByLabel('Task title').fill('Buy stamps')
+  await page.keyboard.press('Enter')
+  await page.route(/\/api\/v1\/tasks\/\d+$/, async (route) => {
+    const response = await route.fetch()
+    await new Promise((resolve) => setTimeout(resolve, 1000))
+    await route.fulfill({ response })
+  })
+  await page.route(/\/complete$/, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    await route.continue()
+  })
+  await page.locator('[data-row]', { hasText: 'Buy stamps' }).click()
+  const panel = page.getByRole('complementary', { name: 'Task details' })
+  await panel.getByRole('checkbox', { name: 'Complete task' }).click()
+  await expect(panel.getByRole('checkbox', { name: 'Reopen task' })).toBeVisible()
+})
+
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
 

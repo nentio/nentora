@@ -21,10 +21,16 @@ interface DialogProps {
   onClose: () => void
 }
 
-export function CreateProjectDialog({ onClose, onCreated }: DialogProps & { onCreated: (project: Project) => void }) {
-  const create = useCreateProject()
+interface CreateProjectDialogProps extends DialogProps {
+  personal: boolean
+  onCreated: (project: Project) => void
+}
+
+export function CreateProjectDialog({ personal, onClose, onCreated }: CreateProjectDialogProps) {
+  const create = useCreateProject(personal)
   return (
     <ProjectForm
+      personal={personal}
       title="New project"
       action="Create project"
       error={create.error}
@@ -39,6 +45,7 @@ export function EditProjectDialog({ project, onClose }: DialogProps & { project:
   const update = useUpdateProject(project.id, true)
   return (
     <ProjectForm
+      personal={project.personal}
       title="Project details"
       action="Save changes"
       project={project}
@@ -51,6 +58,7 @@ export function EditProjectDialog({ project, onClose }: DialogProps & { project:
 }
 
 interface ProjectFormProps extends DialogProps {
+  personal: boolean
   title: string
   action: string
   project?: Project
@@ -59,7 +67,7 @@ interface ProjectFormProps extends DialogProps {
   onSubmit: (values: Schemas['CreateProject']) => void
 }
 
-function ProjectForm({ title, action, project, error, pending, onClose, onSubmit }: ProjectFormProps) {
+function ProjectForm({ personal, title, action, project, error, pending, onClose, onSubmit }: ProjectFormProps) {
   const [name, setName] = useState(project?.name ?? '')
   const [description, setDescription] = useState(project?.description ?? '')
   const [status, setStatus] = useState<ProjectStatus>(project?.status ?? 'planned')
@@ -71,7 +79,9 @@ function ProjectForm({ title, action, project, error, pending, onClose, onSubmit
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>Everyone in Nentio Lab can see and edit projects.</DialogDescription>
+          <DialogDescription>
+            {personal ? 'Only you can see this project.' : 'Everyone in Nentio Lab can see and edit projects.'}
+          </DialogDescription>
         </DialogHeader>
         <form
           className="grid gap-4"

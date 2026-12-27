@@ -4,6 +4,7 @@ import { Inbox, Map, Menu, Plus, Sun } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { TooltipProvider } from '@/components/ui/tooltip'
+import { CreateProjectDialog } from '@/features/projects/project-dialog'
 import { useShortcuts } from '@/lib/shortcuts'
 import { useMediaQuery } from '@/lib/use-media-query'
 import { useToday } from '@/lib/use-today'
@@ -19,6 +20,7 @@ const COLLAPSED_KEY = 'nentora-sidebar-collapsed'
 type Overlay =
   | { kind: 'task' }
   | { kind: 'idea'; projectId?: number }
+  | { kind: 'project'; personal: boolean }
   | { kind: 'palette' }
   | { kind: 'shortcuts' }
   | { kind: 'menu' }
@@ -36,6 +38,7 @@ export function AppShell() {
   const capture = {
     captureTask: () => setOverlay({ kind: 'task' }),
     captureIdea: (id?: number) => setOverlay({ kind: 'idea', projectId: id ?? projectId }),
+    createProject: (personal: boolean) => setOverlay({ kind: 'project', personal }),
   }
 
   if (pathname !== lastPathname) {
@@ -53,7 +56,8 @@ export function AppShell() {
       [...PERSONAL, ...SHARED].map(({ shortcut, to }) => [shortcut, () => void navigate({ to })]),
     ),
     'mod+k': () => {
-      if (overlay?.kind !== 'task' && overlay?.kind !== 'idea') setOverlay({ kind: 'palette' })
+      if (overlay && ['task', 'idea', 'project'].includes(overlay.kind)) return
+      setOverlay({ kind: 'palette' })
     },
     '/': () => setOverlay({ kind: 'palette' }),
     '?': () => setOverlay({ kind: 'shortcuts' }),
@@ -101,6 +105,16 @@ export function AppShell() {
           <TaskCaptureDialog defaultDate={pathname === '/today' ? today : null} onClose={close} />
         )}
         {overlay?.kind === 'idea' && <IdeaCaptureDialog projectId={overlay.projectId} onClose={close} />}
+        {overlay?.kind === 'project' && (
+          <CreateProjectDialog
+            personal={overlay.personal}
+            onClose={close}
+            onCreated={(project) => {
+              close()
+              void navigate({ to: '/projects/$projectId', params: { projectId: project.id } })
+            }}
+          />
+        )}
         {overlay?.kind === 'palette' && (
           <CommandPalette onClose={close} onShowShortcuts={() => setOverlay({ kind: 'shortcuts' })} />
         )}

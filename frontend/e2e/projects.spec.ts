@@ -39,7 +39,7 @@ test('plans a project from idea to milestone to progress', async ({ page, member
 
 test('archives, restores, and deletes a project', async ({ page, member }) => {
   const name = `Archive of ${member}`
-  await page.getByRole('link', { name: 'Projects', exact: true }).click()
+  await page.getByRole('region', { name: 'Nentio Lab' }).getByRole('link', { name: 'Projects', exact: true }).click()
   await page.getByRole('button', { name: 'New project' }).click()
   await page.getByLabel('Name').fill(name)
   await page.getByRole('button', { name: 'Create project' }).click()
@@ -56,7 +56,7 @@ test('archives, restores, and deletes a project', async ({ page, member }) => {
 })
 
 test('discards a new item with Escape', async ({ page, member }) => {
-  await page.getByRole('link', { name: 'Projects', exact: true }).click()
+  await page.getByRole('region', { name: 'Nentio Lab' }).getByRole('link', { name: 'Projects', exact: true }).click()
   await page.getByRole('button', { name: 'New project' }).click()
   await page.getByLabel('Name').fill(`Ideas of ${member}`)
   await page.getByRole('button', { name: 'Create project' }).click()

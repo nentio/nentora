@@ -11,6 +11,7 @@ pub fn routes() -> OpenApiRouter<AppState> {
     OpenApiRouter::new()
         .routes(routes!(handlers::list_open_tasks, handlers::create_task))
         .routes(routes!(handlers::list_completed_tasks))
+        .routes(routes!(handlers::list_item_tasks))
         .routes(routes!(
             handlers::get_task,
             handlers::update_task,

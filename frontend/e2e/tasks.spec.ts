@@ -344,3 +344,45 @@ test('opens search over the task details in a narrow window', async ({ page, mem
   await page.keyboard.press('ControlOrMeta+k')
   await expect(page.getByPlaceholder('Search tasks, projects, and commands')).toBeVisible()
 })
+
+test('keeps a saved task listed while the next one is being saved', async ({ page, member }) => {
+  expect(member).toBeTruthy()
+  await page.getByRole('link', { name: /^Inbox/ }).click()
+  await page.getByRole('button', { name: 'Add a task' }).click()
+  let read = () => {}
+  const refreshing = new Promise<void>((resolve) => (read = resolve))
+  let save = () => {}
+  const saving = new Promise<void>((resolve) => (save = resolve))
+  await page.route(
+    (url) => url.pathname === '/api/v1/tasks',
+    async (route) => {
+      if (route.request().method() === 'POST') {
+        const { title } = route.request().postDataJSON()
+        if (title === 'Beta') await new Promise((resolve) => setTimeout(resolve, 300))
+        if (title === 'Gamma') await saving
+        return route.continue()
+      }
+      const response = await route.fetch()
+      read()
+      await new Promise((resolve) => setTimeout(resolve, 1200))
+      await route.fulfill({ response })
+    },
+  )
+  const add = async (title: string) => {
+    await page.getByLabel('Task title').fill(title)
+    await page.keyboard.press('Enter')
+  }
+  await add('Alpha')
+  await refreshing
+  const outdated = page.waitForResponse(
+    (response) => response.url().endsWith('/api/v1/tasks') && response.request().method() === 'GET',
+  )
+  await add('Beta')
+  await add('Gamma')
+  await expect(row(page, 'Beta')).toBeVisible()
+  await outdated
+  await page.waitForTimeout(300)
+  await expect(row(page, 'Beta')).toBeVisible({ timeout: 1 })
+  save()
+  await expect(row(page, 'Gamma')).toBeVisible()
+})

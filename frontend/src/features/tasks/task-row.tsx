@@ -12,6 +12,7 @@ import {
   Sun,
   Sunrise,
   Trash2,
+  Unlink,
 } from 'lucide-react'
 import { cn } from 'cn'
 import { ConfirmDialog } from '@/components/confirm-dialog'
@@ -30,6 +31,7 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { ItemPath } from '@/features/projects/item-path'
 import { addDays, formatDay, formatDue, type IsoDate } from '@/lib/dates'
 import { isSequencePending, isTyping } from '@/lib/shortcuts'
 import { useToday } from '@/lib/use-today'
@@ -59,11 +61,12 @@ interface TaskRowProps {
   task: Task
   selected: boolean
   hideDate?: boolean
+  hideItem?: boolean
   onOpen: () => void
   onMove?: (direction: -1 | 1) => void
 }
 
-export function TaskRow({ task, selected, hideDate = false, onOpen, onMove }: TaskRowProps) {
+export function TaskRow({ task, selected, hideDate = false, hideItem = false, onOpen, onMove }: TaskRowProps) {
   const today = useToday()
   const complete = useCompleteTask()
   const reopen = useReopenTask()
@@ -154,6 +157,7 @@ export function TaskRow({ task, selected, hideDate = false, onOpen, onMove }: Ta
           {task.title}
         </span>
         <TaskMeta task={task} today={today} hideDate={hideDate} />
+        {!hideItem && task.item_id !== null && <ItemPath itemId={task.item_id} className="basis-full" />}
       </div>
       {!done && (
         <div
@@ -201,6 +205,11 @@ export function TaskRow({ task, selected, hideDate = false, onOpen, onMove }: Ta
                   </DropdownMenuRadioGroup>
                 </DropdownMenuSubContent>
               </DropdownMenuSub>
+              {task.item_id !== null && (
+                <DropdownMenuItem onSelect={() => update.mutate({ id: task.id, changes: { item_id: null } })}>
+                  <Unlink /> Remove from project
+                </DropdownMenuItem>
+              )}
               {onMove && (
                 <>
                   <DropdownMenuSeparator />

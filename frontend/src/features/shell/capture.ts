@@ -3,6 +3,7 @@ import { createContext, use } from 'react'
 export interface Capture {
   captureTask: () => void
   captureIdea: (projectId?: number) => void
+  createProject: (personal: boolean) => void
 }
 
 export const CaptureContext = createContext<Capture | null>(null)

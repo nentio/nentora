@@ -1,6 +1,8 @@
-import { queryOptions, useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query'
+import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, unwrap, type Schemas } from '@/lib/api/client'
 import { placeAfter } from '@/lib/ordering'
+import { PROJECTS, refreshWhenIdle, TASKS } from '@/lib/query'
+import { findItemContext } from './planning'
 
 export type Project = Schemas['Project']
 export type ProjectPlan = Schemas['ProjectPlan']
@@ -9,25 +11,34 @@ export type Milestone = Schemas['Milestone']
 export type Item = Schemas['Item']
 export type ItemStatus = Schemas['ItemStatus']
 export type Progress = Schemas['Progress']
-
-const PROJECTS = ['projects'] as const
+export type PersonalItem = Schemas['PersonalItem']
 
 export const projectsQuery = queryOptions({
   queryKey: [...PROJECTS, 'list'],
   queryFn: () => unwrap(api.GET('/api/v1/projects')),
 })
 
+export const personalProjectsQuery = queryOptions({
+  queryKey: [...PROJECTS, 'personal'],
+  queryFn: () => unwrap(api.GET('/api/v1/personal/projects')),
+})
+
+export const personalItemsQuery = queryOptions({
+  queryKey: [...PROJECTS, 'personal-items'],
+  queryFn: () => unwrap(api.GET('/api/v1/personal/items')),
+})
+
+export function useItemContext(id: number | null) {
+  const { data: items = [] } = useQuery(personalItemsQuery)
+  const { data: projects = [] } = useQuery(personalProjectsQuery)
+  return findItemContext(items, projects, id)
+}
+
 export const planQuery = (id: number) =>
   queryOptions({
     queryKey: [...PROJECTS, 'plan', id],
     queryFn: () => unwrap(api.GET('/api/v1/projects/{id}', { params: { path: { id } } })),
   })
-
-function refreshWhenIdle(queryClient: QueryClient) {
-  if (queryClient.isMutating({ mutationKey: PROJECTS }) === 1) {
-    return queryClient.invalidateQueries({ queryKey: PROJECTS })
-  }
-}
 
 function useProjectMutation<Variables>(
   request: (variables: Variables) => Promise<Project>,
@@ -41,13 +52,16 @@ function useProjectMutation<Variables>(
     onSuccess: (project) => {
       queryClient.setQueryData(planQuery(project.id).queryKey, (plan) => plan && { ...plan, project })
     },
-    onSettled: () => refreshWhenIdle(queryClient),
+    onSettled: () => refreshWhenIdle(queryClient, PROJECTS),
   })
 }
 
-export function useCreateProject() {
+export function useCreateProject(personal: boolean) {
   return useProjectMutation(
-    (body: Schemas['CreateProject']) => unwrap(api.POST('/api/v1/projects', { body })),
+    (body: Schemas['CreateProject']) =>
+      unwrap(
+        personal ? api.POST('/api/v1/personal/projects', { body }) : api.POST('/api/v1/projects', { body }),
+      ),
     true,
   )
 }
@@ -71,16 +85,19 @@ export function useArchiveProject(id: number) {
   })
 }
 
-export function useDeleteProject(id: number) {
+export function useDeleteProject({ id, personal }: Project) {
   const queryClient = useQueryClient()
+  const { queryKey } = personal ? personalProjectsQuery : projectsQuery
   return useMutation({
     mutationKey: PROJECTS,
     mutationFn: () => unwrap(api.DELETE('/api/v1/projects/{id}', { params: { path: { id } } })),
     onSuccess: () => {
-      queryClient.setQueryData(projectsQuery.queryKey, (projects) =>
-        projects?.filter((project) => project.id !== id),
-      )
-      return queryClient.invalidateQueries({ queryKey: projectsQuery.queryKey })
+      queryClient.setQueryData(queryKey, (projects) => projects?.filter((project) => project.id !== id))
+      if (personal) {
+        void queryClient.invalidateQueries({ queryKey: personalItemsQuery.queryKey })
+        void queryClient.invalidateQueries({ queryKey: TASKS })
+      }
+      return queryClient.invalidateQueries({ queryKey })
     },
   })
 }
@@ -126,7 +143,7 @@ export function useCreateItem() {
           plan && { ...plan, items: [...plan.items.filter((other) => other.id !== item.id), item] },
       )
     },
-    onSettled: () => refreshWhenIdle(queryClient),
+    onSettled: () => refreshWhenIdle(queryClient, PROJECTS),
   })
 }
 
@@ -134,12 +151,14 @@ function useItemMutation<Variables extends { id: number }, Result>(
   projectId: number,
   request: (variables: Variables) => Promise<Result>,
   change: (items: Item[], variables: Variables) => Item[],
+  onSuccess?: () => void,
 ) {
   const queryClient = useQueryClient()
   const { queryKey } = planQuery(projectId)
   return useMutation({
     mutationKey: PROJECTS,
     mutationFn: request,
+    onSuccess,
     onMutate: async (variables: Variables) => {
       await queryClient.cancelQueries({ queryKey })
       const previous = queryClient.getQueryData(queryKey)
@@ -147,7 +166,7 @@ function useItemMutation<Variables extends { id: number }, Result>(
       return previous
     },
     onError: (_error, _variables, previous) => queryClient.setQueryData(queryKey, previous),
-    onSettled: () => refreshWhenIdle(queryClient),
+    onSettled: () => refreshWhenIdle(queryClient, PROJECTS),
   })
 }
 
@@ -162,10 +181,12 @@ export function useUpdateItem(projectId: number) {
 }
 
 export function useDeleteItem(projectId: number) {
+  const queryClient = useQueryClient()
   return useItemMutation(
     projectId,
     ({ id }: { id: number }) => unwrap(api.DELETE('/api/v1/items/{id}', { params: { path: { id } } })),
     (items, { id }) => items.filter((item) => item.id !== id),
+    () => void queryClient.invalidateQueries({ queryKey: TASKS }),
   )
 }
 

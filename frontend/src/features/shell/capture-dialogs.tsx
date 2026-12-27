@@ -3,8 +3,16 @@ import { useQuery } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { projectsQuery, useCreateItem } from '@/features/projects/api'
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import { personalProjectsQuery, projectsQuery, useCreateItem } from '@/features/projects/api'
 import { TaskComposer } from '@/features/tasks/task-composer'
 import type { IsoDate } from '@/lib/dates'
 
@@ -23,12 +31,19 @@ export function TaskCaptureDialog({ defaultDate, onClose }: { defaultDate: IsoDa
 }
 
 export function IdeaCaptureDialog({ projectId, onClose }: { projectId?: number; onClose: () => void }) {
-  const { data = [] } = useQuery(projectsQuery)
-  const projects = data.filter((project) => project.archived_at === null || project.id === projectId)
+  const { data: shared = [] } = useQuery(projectsQuery)
+  const { data: personal = [] } = useQuery(personalProjectsQuery)
+  const projects = [...shared, ...personal].filter(
+    (project) => project.archived_at === null || project.id === projectId,
+  )
+  const groups = [
+    { label: 'Personal', projects: projects.filter((entry) => entry.personal) },
+    { label: 'Nentio Lab', projects: projects.filter((entry) => !entry.personal) },
+  ].filter((group) => group.projects.length > 0)
   const create = useCreateItem()
   const [chosenId, setChosenId] = useState(projectId)
   const [title, setTitle] = useState('')
-  const project = projects.find((entry) => entry.id === chosenId) ?? projects[0]
+  const project = chosenId === undefined ? projects[0] : projects.find((entry) => entry.id === chosenId)
 
   function submit() {
     const trimmed = title.trim()
@@ -68,19 +83,24 @@ export function IdeaCaptureDialog({ projectId, onClose }: { projectId?: number; 
               className="w-full bg-transparent text-lg outline-none placeholder:text-muted-foreground"
             />
             <div className="mt-3 flex items-center justify-between gap-3">
-              <Select value={String(project?.id)} onValueChange={(value) => setChosenId(Number(value))}>
+              <Select value={project ? String(project.id) : ''} onValueChange={(value) => setChosenId(Number(value))}>
                 <SelectTrigger size="sm" aria-label="Project" className="max-w-60 min-w-0">
-                  <SelectValue />
+                  <SelectValue placeholder="Choose a project" />
                 </SelectTrigger>
                 <SelectContent>
-                  {projects.map((entry) => (
-                    <SelectItem key={entry.id} value={String(entry.id)}>
-                      {entry.name}
-                    </SelectItem>
+                  {groups.map((group) => (
+                    <SelectGroup key={group.label}>
+                      <SelectLabel>{group.label}</SelectLabel>
+                      {group.projects.map((entry) => (
+                        <SelectItem key={entry.id} value={String(entry.id)}>
+                          {entry.name}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
                   ))}
                 </SelectContent>
               </Select>
-              <Button type="submit" size="sm" disabled={!title.trim() || create.isPending}>
+              <Button type="submit" size="sm" disabled={!title.trim() || !project || create.isPending}>
                 Add idea
               </Button>
             </div>

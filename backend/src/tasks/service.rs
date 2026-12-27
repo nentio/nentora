@@ -12,6 +12,7 @@ use super::{
 use crate::{
     db,
     error::{ApiError, ApiResult},
+    projects,
     timestamp::Timestamp,
     validate,
 };
@@ -30,6 +31,7 @@ struct TaskRow {
     recurrence: Option<Json<Recurrence>>,
     occurrence_date: Option<Date>,
     next_occurrence_id: Option<i64>,
+    item_id: Option<i64>,
     completed_at: Option<Timestamp>,
     created_at: Timestamp,
     updated_at: Timestamp,
@@ -45,6 +47,7 @@ impl TaskRow {
             scheduled_date: self.scheduled_date,
             deadline: self.deadline,
             recurrence: self.recurrence.map(|Json(rule)| rule),
+            item_id: self.item_id,
             completed_at: self.completed_at,
             created_at: self.created_at,
             updated_at: self.updated_at,
@@ -150,6 +153,23 @@ pub async fn list_open(pool: &SqlitePool, owner_id: i64) -> ApiResult<Vec<Task>>
     Ok(assemble(tasks, subtasks))
 }
 
+async fn with_subtasks(
+    connection: &mut SqliteConnection,
+    owner_id: i64,
+    tasks: Vec<TaskRow>,
+) -> ApiResult<Vec<Task>> {
+    let ids: Vec<i64> = tasks.iter().map(|task| task.id).collect();
+    let subtasks = sqlx::query_as(
+        "SELECT id, parent_id, title, completed_at FROM personal_tasks
+         WHERE owner_id = ? AND parent_id IN (SELECT value FROM json_each(?)) ORDER BY position",
+    )
+    .bind(owner_id)
+    .bind(Json(ids))
+    .fetch_all(connection)
+    .await?;
+    Ok(assemble(tasks, subtasks))
+}
+
 pub async fn list_completed(
     pool: &SqlitePool,
     owner_id: i64,
@@ -177,19 +197,30 @@ pub async fn list_completed(
     .await?;
     let has_more = tasks.len() > COMPLETED_PAGE_SIZE;
     tasks.truncate(COMPLETED_PAGE_SIZE);
-    let ids: Vec<i64> = tasks.iter().map(|task| task.id).collect();
-    let subtasks = sqlx::query_as(
-        "SELECT id, parent_id, title, completed_at FROM personal_tasks
-         WHERE owner_id = ? AND parent_id IN (SELECT value FROM json_each(?)) ORDER BY position",
-    )
-    .bind(owner_id)
-    .bind(Json(ids))
-    .fetch_all(&mut *transaction)
-    .await?;
     Ok(CompletedPage {
-        tasks: assemble(tasks, subtasks),
+        tasks: with_subtasks(&mut transaction, owner_id, tasks).await?,
         has_more,
     })
+}
+
+pub async fn list_for_item(pool: &SqlitePool, owner_id: i64, item_id: i64) -> ApiResult<Vec<Task>> {
+    let mut transaction = pool.begin().await?;
+    if !projects::is_personal_item(&mut transaction, owner_id, item_id).await? {
+        return Err(ApiError::NotFound);
+    }
+    let tasks: Vec<TaskRow> = sqlx::query_as(
+        "SELECT * FROM personal_tasks AS task
+         WHERE owner_id = ? AND item_id = ? AND NOT EXISTS (
+             SELECT 1 FROM personal_tasks AS next
+             WHERE next.id = task.next_occurrence_id AND next.item_id = task.item_id
+         )
+         ORDER BY completed_at IS NOT NULL, completed_at DESC, position",
+    )
+    .bind(owner_id)
+    .bind(item_id)
+    .fetch_all(&mut *transaction)
+    .await?;
+    with_subtasks(&mut transaction, owner_id, tasks).await
 }
 
 struct NewTask {
@@ -200,6 +231,7 @@ struct NewTask {
     scheduled_date: Option<Date>,
     deadline: Option<Date>,
     recurrence: Option<Json<Recurrence>>,
+    item_id: Option<i64>,
 }
 
 async fn insert(
@@ -212,10 +244,10 @@ async fn insert(
     let result = sqlx::query(
         "INSERT INTO personal_tasks
             (owner_id, parent_id, title, description, priority, scheduled_date, deadline,
-             recurrence, occurrence_date, position, created_at, updated_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9,
+             recurrence, occurrence_date, item_id, position, created_at, updated_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10,
              (SELECT coalesce(max(position), 0) + 1 FROM personal_tasks WHERE owner_id = ?1),
-             ?10, ?10)",
+             ?11, ?11)",
     )
     .bind(owner_id)
     .bind(task.parent_id)
@@ -226,6 +258,7 @@ async fn insert(
     .bind(task.deadline)
     .bind(task.recurrence)
     .bind(occurrence_date)
+    .bind(task.item_id)
     .bind(now)
     .execute(connection)
     .await?;
@@ -245,6 +278,24 @@ fn check_recurrence(
     recurrence.map(Recurrence::validated).transpose()
 }
 
+async fn check_item(
+    connection: &mut SqliteConnection,
+    owner_id: i64,
+    item_id: Option<i64>,
+) -> ApiResult<()> {
+    let Some(item_id) = item_id else {
+        return Ok(());
+    };
+    if projects::is_personal_item(connection, owner_id, item_id).await? {
+        Ok(())
+    } else {
+        Err(ApiError::validation(
+            "item_id",
+            "That item is not part of your personal projects.",
+        ))
+    }
+}
+
 pub async fn create(pool: &SqlitePool, owner_id: i64, request: CreateTask) -> ApiResult<Task> {
     let scheduled_date = validate::date("scheduled_date", request.scheduled_date)?;
     let deadline = validate::date("deadline", request.deadline)?;
@@ -261,10 +312,12 @@ pub async fn create(pool: &SqlitePool, owner_id: i64, request: CreateTask) -> Ap
         scheduled_date,
         deadline,
         recurrence: recurrence.map(Json),
+        item_id: request.item_id,
     };
     let mut transaction = db::begin_write(pool).await?;
+    check_item(&mut transaction, owner_id, request.item_id).await?;
     if let Some(parent_id) = request.parent_id {
-        if scheduled_date.is_some() || deadline.is_some() {
+        if scheduled_date.is_some() || deadline.is_some() || request.item_id.is_some() {
             return Err(ApiError::Conflict("Subtasks follow their parent task."));
         }
         let parent = load_top_level(&mut transaction, owner_id, parent_id).await?;
@@ -298,11 +351,12 @@ pub async fn update(
 ) -> ApiResult<Task> {
     let mut transaction = db::begin_write(pool).await?;
     let task = load(&mut transaction, owner_id, id).await?;
-    let changes_dates = changes.scheduled_date.is_some()
+    let changes_plan = changes.scheduled_date.is_some()
         || changes.deadline.is_some()
-        || changes.recurrence.is_some();
+        || changes.recurrence.is_some()
+        || changes.item_id.is_some();
     if let Some(parent_id) = task.parent_id {
-        if changes_dates {
+        if changes_plan {
             return Err(ApiError::Conflict("Subtasks follow their parent task."));
         }
         touch(&mut transaction, parent_id).await?;
@@ -326,6 +380,9 @@ pub async fn update(
         changes.scheduled_date.unwrap_or(task.scheduled_date),
     )?;
     let deadline = validate::date("deadline", changes.deadline.unwrap_or(task.deadline))?;
+    if let Some(item_id) = changes.item_id {
+        check_item(&mut transaction, owner_id, item_id).await?;
+    }
     let previous_rule = task.recurrence.map(|Json(rule)| rule);
     let recurrence = check_recurrence(
         changes.recurrence.unwrap_or_else(|| previous_rule.clone()),
@@ -339,7 +396,7 @@ pub async fn update(
 
     sqlx::query(
         "UPDATE personal_tasks SET title = ?, description = ?, priority = ?, scheduled_date = ?,
-                deadline = ?, recurrence = ?, occurrence_date = ?, updated_at = ?
+                deadline = ?, recurrence = ?, occurrence_date = ?, item_id = ?, updated_at = ?
          WHERE id = ? AND owner_id = ?",
     )
     .bind(title)
@@ -349,6 +406,7 @@ pub async fn update(
     .bind(deadline)
     .bind(recurrence.map(Json))
     .bind(occurrence_date)
+    .bind(changes.item_id.unwrap_or(task.item_id))
     .bind(Timestamp::now())
     .bind(id)
     .bind(owner_id)
@@ -364,6 +422,17 @@ pub async fn delete(pool: &SqlitePool, owner_id: i64, id: i64) -> ApiResult<()> 
     let task = load(&mut transaction, owner_id, id).await?;
     if let Some(parent_id) = task.parent_id {
         touch(&mut transaction, parent_id).await?;
+    }
+    if let Some(next_id) = task.next_occurrence_id {
+        sqlx::query(
+            "UPDATE personal_tasks SET next_occurrence_id = ? WHERE next_occurrence_id = ? AND owner_id = ?",
+        )
+        .bind(next_id)
+        .bind(id)
+        .bind(owner_id)
+        .execute(&mut *transaction)
+        .await?;
+        touch(&mut transaction, next_id).await?;
     }
     sqlx::query("DELETE FROM personal_tasks WHERE id = ? AND owner_id = ?")
         .bind(id)
@@ -431,6 +500,7 @@ async fn create_next_occurrence(
             .and_then(|deadline| next_date.checked_add(deadline - occurrence))
             .filter(|date| validate::is_supported_date(*date)),
         recurrence: Some(Json(rule.clone())),
+        item_id: task.item_id,
     };
     let next_id = insert(connection, owner_id, next, now).await?;
     let subtasks: Vec<String> = sqlx::query_scalar(
@@ -449,6 +519,7 @@ async fn create_next_occurrence(
             scheduled_date: None,
             deadline: None,
             recurrence: None,
+            item_id: None,
         };
         insert(connection, owner_id, subtask, now).await?;
     }

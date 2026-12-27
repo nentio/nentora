@@ -1,5 +1,5 @@
 import { useState, type KeyboardEvent, type ReactNode } from 'react'
-import { CalendarDays, Flag, Repeat } from 'lucide-react'
+import { CalendarDays, Flag, FolderKanban, Plus, Repeat } from 'lucide-react'
 import { toast } from 'sonner'
 import { cn } from 'cn'
 import { DatePicker } from '@/components/date-picker'
@@ -10,6 +10,8 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { useItemContext } from '@/features/projects/api'
+import { ItemPicker } from '@/features/projects/item-picker'
 import { formatDay, formatDue, type IsoDate } from '@/lib/dates'
 import { useToday } from '@/lib/use-today'
 import { useCreateTask, type Priority, type Recurrence } from './api'
@@ -24,21 +26,31 @@ interface Draft {
   deadline: IsoDate | null
   recurrence: Recurrence | null
   priority: Priority
+  itemId: number | null
 }
 
-const EMPTY_DRAFT: Draft = { title: '', scheduled: null, deadline: null, recurrence: null, priority: 'none' }
+const EMPTY_DRAFT: Draft = {
+  title: '',
+  scheduled: null,
+  deadline: null,
+  recurrence: null,
+  priority: 'none',
+  itemId: null,
+}
 
 interface TaskComposerProps {
   defaultDate: IsoDate | null
+  itemId?: number
   announce?: boolean
   onDone: () => void
 }
 
-export function TaskComposer({ defaultDate, announce = false, onDone }: TaskComposerProps) {
+export function TaskComposer({ defaultDate, itemId: fixedItemId, announce = false, onDone }: TaskComposerProps) {
   const today = useToday()
   const create = useCreateTask()
-  const [draft, setDraft] = useState<Draft>({ ...EMPTY_DRAFT, scheduled: defaultDate })
-  const { title, scheduled, deadline, recurrence, priority } = draft
+  const [draft, setDraft] = useState<Draft>({ ...EMPTY_DRAFT, scheduled: defaultDate, itemId: fixedItemId ?? null })
+  const { title, scheduled, deadline, recurrence, priority, itemId } = draft
+  const chosenItem = useItemContext(itemId)?.item
   const change = (changes: Partial<Draft>) => setDraft((current) => ({ ...current, ...changes }))
 
   function submit(keepOpen: boolean) {
@@ -46,7 +58,7 @@ export function TaskComposer({ defaultDate, announce = false, onDone }: TaskComp
     if (!trimmed) return
     create
       .mutateAsync(
-        { title: trimmed, scheduled_date: scheduled, deadline, recurrence, priority },
+        { title: trimmed, scheduled_date: scheduled, deadline, recurrence, priority, item_id: itemId },
         {
           onSuccess: () => {
             if (announce) toast(`Added to ${scheduled ? formatDay(scheduled, today) : 'Inbox'}`)
@@ -55,7 +67,7 @@ export function TaskComposer({ defaultDate, announce = false, onDone }: TaskComp
         },
       )
       .catch(() => setDraft((current) => (current.title ? current : draft)))
-    setDraft({ ...EMPTY_DRAFT, scheduled })
+    setDraft({ ...EMPTY_DRAFT, scheduled, itemId })
   }
 
   function onKeyDown(event: KeyboardEvent) {
@@ -126,6 +138,13 @@ export function TaskComposer({ defaultDate, announce = false, onDone }: TaskComp
             ))}
           </DropdownMenuContent>
         </DropdownMenu>
+        {fixedItemId === undefined && (
+          <ItemPicker value={itemId} onChange={(id) => change({ itemId: id })}>
+            <Chip active={itemId !== null} icon={<FolderKanban />}>
+              <span className="max-w-40 truncate">{chosenItem?.title ?? 'Project'}</span>
+            </Chip>
+          </ItemPicker>
+        )}
         <div className="ml-auto flex gap-1.5">
           {!announce && (
             <Button size="sm" variant="ghost" onClick={onDone}>
@@ -138,6 +157,19 @@ export function TaskComposer({ defaultDate, announce = false, onDone }: TaskComp
         </div>
       </div>
     </div>
+  )
+}
+
+export function AddTaskButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex h-9 w-full items-center gap-3 rounded-md px-2.5 text-muted-foreground hover:bg-accent/60 hover:text-foreground"
+    >
+      <Plus className="size-[18px]" />
+      Add a task
+    </button>
   )
 }
 

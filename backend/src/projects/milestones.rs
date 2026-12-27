@@ -3,7 +3,7 @@ use time::Date;
 
 use super::{
     model::{CreateMilestone, MoveMilestone, Project, UpdateMilestone},
-    service::load_one,
+    service::load_visible,
 };
 use crate::{
     db,
@@ -21,17 +21,22 @@ struct MilestoneRow {
     completed_at: Option<Timestamp>,
 }
 
-async fn load(connection: &mut SqliteConnection, id: i64) -> ApiResult<MilestoneRow> {
+async fn load(connection: &mut SqliteConnection, user_id: i64, id: i64) -> ApiResult<MilestoneRow> {
     Ok(sqlx::query_as(
-        "SELECT project_id, name, description, target_date, completed_at FROM milestones WHERE id = ?",
+        "SELECT milestone.project_id, milestone.name, milestone.description, milestone.target_date,
+                milestone.completed_at
+         FROM milestones AS milestone JOIN projects ON projects.id = milestone.project_id
+         WHERE milestone.id = ? AND (projects.owner_id IS NULL OR projects.owner_id = ?)",
     )
     .bind(id)
+    .bind(user_id)
     .fetch_one(connection)
     .await?)
 }
 
 pub async fn create(
     pool: &SqlitePool,
+    user_id: i64,
     project_id: i64,
     request: CreateMilestone,
 ) -> ApiResult<Project> {
@@ -43,7 +48,7 @@ pub async fn create(
     )?;
     let target_date = validate::date("target_date", request.target_date)?;
     let mut transaction = db::begin_write(pool).await?;
-    load_one(&mut transaction, project_id).await?;
+    load_visible(&mut transaction, user_id, project_id).await?;
     sqlx::query(
         "INSERT INTO milestones (project_id, name, description, target_date, position, created_at, updated_at)
          VALUES (?1, ?2, ?3, ?4,
@@ -56,14 +61,19 @@ pub async fn create(
     .bind(Timestamp::now())
     .execute(&mut *transaction)
     .await?;
-    let project = load_one(&mut transaction, project_id).await?;
+    let project = load_visible(&mut transaction, user_id, project_id).await?;
     transaction.commit().await?;
     Ok(project)
 }
 
-pub async fn update(pool: &SqlitePool, id: i64, changes: UpdateMilestone) -> ApiResult<Project> {
+pub async fn update(
+    pool: &SqlitePool,
+    user_id: i64,
+    id: i64,
+    changes: UpdateMilestone,
+) -> ApiResult<Project> {
     let mut transaction = db::begin_write(pool).await?;
-    let current = load(&mut transaction, id).await?;
+    let current = load(&mut transaction, user_id, id).await?;
     let now = Timestamp::now();
     let name = changes.name.unwrap_or(current.name);
     let description = changes.description.unwrap_or(current.description);
@@ -85,14 +95,14 @@ pub async fn update(pool: &SqlitePool, id: i64, changes: UpdateMilestone) -> Api
     .bind(id)
     .execute(&mut *transaction)
     .await?;
-    let project = load_one(&mut transaction, current.project_id).await?;
+    let project = load_visible(&mut transaction, user_id, current.project_id).await?;
     transaction.commit().await?;
     Ok(project)
 }
 
-pub async fn delete(pool: &SqlitePool, id: i64) -> ApiResult<Project> {
+pub async fn delete(pool: &SqlitePool, user_id: i64, id: i64) -> ApiResult<Project> {
     let mut transaction = db::begin_write(pool).await?;
-    let milestone = load(&mut transaction, id).await?;
+    let milestone = load(&mut transaction, user_id, id).await?;
     sqlx::query("UPDATE project_items SET milestone_id = NULL WHERE milestone_id = ?")
         .bind(id)
         .execute(&mut *transaction)
@@ -101,14 +111,19 @@ pub async fn delete(pool: &SqlitePool, id: i64) -> ApiResult<Project> {
         .bind(id)
         .execute(&mut *transaction)
         .await?;
-    let project = load_one(&mut transaction, milestone.project_id).await?;
+    let project = load_visible(&mut transaction, user_id, milestone.project_id).await?;
     transaction.commit().await?;
     Ok(project)
 }
 
-pub async fn reorder(pool: &SqlitePool, id: i64, request: MoveMilestone) -> ApiResult<Project> {
+pub async fn reorder(
+    pool: &SqlitePool,
+    user_id: i64,
+    id: i64,
+    request: MoveMilestone,
+) -> ApiResult<Project> {
     let mut transaction = db::begin_write(pool).await?;
-    let milestone = load(&mut transaction, id).await?;
+    let milestone = load(&mut transaction, user_id, id).await?;
     let others: Vec<i64> = sqlx::query_scalar(
         "SELECT id FROM milestones WHERE project_id = ? AND id <> ? ORDER BY position",
     )
@@ -125,7 +140,7 @@ pub async fn reorder(pool: &SqlitePool, id: i64, request: MoveMilestone) -> ApiR
     .bind(Json(order))
     .execute(&mut *transaction)
     .await?;
-    let project = load_one(&mut transaction, milestone.project_id).await?;
+    let project = load_visible(&mut transaction, user_id, milestone.project_id).await?;
     transaction.commit().await?;
     Ok(project)
 }

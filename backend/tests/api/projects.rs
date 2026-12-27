@@ -3,13 +3,13 @@ use serde_json::{Value, json};
 
 use crate::support::{Client, TestApp, titles};
 
-async fn create(client: &Client<'_>, path: &str, payload: Value) -> Value {
+pub async fn create(client: &Client<'_>, path: &str, payload: Value) -> Value {
     let reply = client.post(path, payload).await;
     assert_eq!(reply.status, StatusCode::CREATED, "{}", reply.body);
     reply.body
 }
 
-async fn project(client: &Client<'_>) -> i64 {
+pub async fn project(client: &Client<'_>) -> i64 {
     let project = create(
         client,
         "/projects",
@@ -19,7 +19,7 @@ async fn project(client: &Client<'_>) -> i64 {
     project["id"].as_i64().unwrap()
 }
 
-async fn milestone(client: &Client<'_>, project: i64, name: &str) -> i64 {
+pub async fn milestone(client: &Client<'_>, project: i64, name: &str) -> i64 {
     let project = create(
         client,
         &format!("/projects/{project}/milestones"),
@@ -30,7 +30,7 @@ async fn milestone(client: &Client<'_>, project: i64, name: &str) -> i64 {
     milestones.last().unwrap()["id"].as_i64().unwrap()
 }
 
-async fn item(client: &Client<'_>, project: i64, payload: Value) -> i64 {
+pub async fn item(client: &Client<'_>, project: i64, payload: Value) -> i64 {
     let item = create(client, &format!("/projects/{project}/items"), payload).await;
     item["id"].as_i64().unwrap()
 }

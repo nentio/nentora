@@ -11,7 +11,7 @@ import {
   CommandShortcut,
 } from '@/components/ui/command'
 import { useProfile } from '@/features/auth/session'
-import { projectsQuery } from '@/features/projects/api'
+import { personalProjectsQuery, projectsQuery, type Project } from '@/features/projects/api'
 import { ProjectStatusMark } from '@/features/projects/status'
 import { openTasksQuery, type Task } from '@/features/tasks/api'
 import type { IsoDate } from '@/lib/dates'
@@ -35,11 +35,16 @@ export function CommandPalette({ onClose, onShowShortcuts }: CommandPaletteProps
   const navigate = useNavigate()
   const { captureTask, captureIdea } = useCapture()
   const { data: tasks = [] } = useQuery(openTasksQuery)
-  const { data: projects = [] } = useQuery(projectsQuery)
+  const { data: personalProjects = [] } = useQuery(personalProjectsQuery)
+  const { data: sharedProjects = [] } = useQuery(projectsQuery)
 
   function run(action: () => void) {
     onClose()
     action()
+  }
+
+  function openProject(projectId: number) {
+    run(() => navigate({ to: '/projects/$projectId', params: { projectId } }))
   }
 
   return (
@@ -65,7 +70,7 @@ export function CommandPalette({ onClose, onShowShortcuts }: CommandPaletteProps
         <CommandGroup heading="Go to">
           {[...PERSONAL, ...SHARED].map((destination) => (
             <CommandItem key={destination.to} onSelect={() => run(() => navigate({ to: destination.to }))}>
-              <destination.icon /> {destination.label}
+              <destination.icon /> {destination.fullLabel ?? destination.label}
               <CommandShortcut>{destination.shortcut.toUpperCase()}</CommandShortcut>
             </CommandItem>
           ))}
@@ -81,24 +86,8 @@ export function CommandPalette({ onClose, onShowShortcuts }: CommandPaletteProps
             <Keyboard /> Keyboard shortcuts <CommandShortcut>?</CommandShortcut>
           </CommandItem>
         </CommandGroup>
-        {projects.length > 0 && (
-          <CommandGroup heading="Projects">
-            {projects.map((project) => (
-              <CommandItem
-                key={project.id}
-                value={`project ${project.id} ${project.name}`}
-                onSelect={() =>
-                  run(() => navigate({ to: '/projects/$projectId', params: { projectId: project.id } }))
-                }
-              >
-                <span className="grid size-4 place-items-center">
-                  <ProjectStatusMark status={project.status} />
-                </span>
-                {project.name}
-              </CommandItem>
-            ))}
-          </CommandGroup>
-        )}
+        <ProjectGroup heading="Personal projects" projects={personalProjects} onOpen={openProject} />
+        <ProjectGroup heading="Nentio Lab projects" projects={sharedProjects} onOpen={openProject} />
         {tasks.length > 0 && (
           <CommandGroup heading="Tasks">
             {tasks.map((task) => (
@@ -116,5 +105,31 @@ export function CommandPalette({ onClose, onShowShortcuts }: CommandPaletteProps
         )}
       </CommandList>
     </CommandDialog>
+  )
+}
+
+interface ProjectGroupProps {
+  heading: string
+  projects: Project[]
+  onOpen: (id: number) => void
+}
+
+function ProjectGroup({ heading, projects, onOpen }: ProjectGroupProps) {
+  if (projects.length === 0) return null
+  return (
+    <CommandGroup heading={heading}>
+      {projects.map((project) => (
+        <CommandItem
+          key={project.id}
+          value={`project ${project.id} ${project.name}`}
+          onSelect={() => onOpen(project.id)}
+        >
+          <span className="grid size-4 place-items-center">
+            <ProjectStatusMark status={project.status} />
+          </span>
+          <span className="truncate">{project.name}</span>
+        </CommandItem>
+      ))}
+    </CommandGroup>
   )
 }

@@ -1,9 +1,21 @@
-import type { Milestone, Progress, Project } from './api'
+import type { Item, ItemStatus, Milestone, PersonalItem, Progress, Project } from './api'
+
+interface ItemContext {
+  item: PersonalItem
+  project: Project
+  milestone: Milestone | undefined
+}
 
 interface UpcomingMilestone {
   milestone: Milestone
   project: Project
   date: string
+}
+
+export function deletionNote(item: Item, project: Project): string {
+  return project.personal
+    ? `“${item.title}” will be gone for good. Its tasks stay in your planner. To keep a record, discard it instead.`
+    : `“${item.title}” will be gone for everyone. To keep a record, discard it instead.`
 }
 
 export function percentage({ completed, committed }: Progress): number {
@@ -21,6 +33,36 @@ export function progressOutsideMilestones(project: Project): Progress {
       committed: rest.committed - progress.committed,
     }),
     project.progress,
+  )
+}
+
+export function findItemContext(
+  items: PersonalItem[],
+  projects: Project[],
+  id: number | null,
+): ItemContext | undefined {
+  const item = items.find((entry) => entry.id === id)
+  const project = projects.find((entry) => entry.id === item?.project_id)
+  if (!item || !project) return undefined
+  return { item, project, milestone: project.milestones.find((entry) => entry.id === item.milestone_id) }
+}
+
+export function linkableItems(items: PersonalItem[], project: Project, linkedId: number | null): PersonalItem[] {
+  return items.filter(
+    (item) =>
+      item.project_id === project.id &&
+      (item.id === linkedId ||
+        (project.archived_at === null && item.status !== 'completed' && item.status !== 'discarded')),
+  )
+}
+
+export function suggestsCompletion(status: ItemStatus, tasks: PersonalItem['tasks'] | undefined): boolean {
+  return (
+    tasks !== undefined &&
+    tasks.total > 0 &&
+    tasks.completed === tasks.total &&
+    status !== 'completed' &&
+    status !== 'discarded'
   )
 }
 

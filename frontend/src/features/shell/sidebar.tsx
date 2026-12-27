@@ -14,7 +14,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useLogout, useProfile } from '@/features/auth/session'
-import { projectsQuery } from '@/features/projects/api'
+import { personalProjectsQuery, projectsQuery, type Project } from '@/features/projects/api'
 import { ProjectStatusMark } from '@/features/projects/status'
 import { openTasksQuery } from '@/features/tasks/api'
 import { inboxTasks, overdueTasks, todaysTasks } from '@/features/tasks/grouping'
@@ -32,9 +32,10 @@ interface SidebarProps {
 export function Sidebar({ collapsed, onToggle, onSearch, onShowShortcuts }: SidebarProps) {
   const today = useToday()
   const profile = useProfile()
-  const { captureTask } = useCapture()
+  const { captureTask, createProject } = useCapture()
   const { data: tasks = [] } = useQuery(openTasksQuery)
-  const { data: projects = [] } = useQuery(projectsQuery)
+  const { data: personalProjects = [] } = useQuery(personalProjectsQuery)
+  const { data: sharedProjects = [] } = useQuery(projectsQuery)
   const late = overdueTasks(tasks, today).length
   const counts: Partial<Record<Destination['to'], ReactNode>> = {
     '/inbox': inboxTasks(tasks).length || null,
@@ -45,7 +46,10 @@ export function Sidebar({ collapsed, onToggle, onSearch, onShowShortcuts }: Side
       </>
     ),
   }
-  const shortcuts = projects.filter((project) => !project.archived_at && project.status !== 'completed')
+  const actions: Partial<Record<Destination['to'], ReactNode>> = {
+    '/personal/projects': <AddButton label="Add a personal project" onClick={() => createProject(true)} />,
+    '/projects': <AddButton label="Add a Nentio Lab project" onClick={() => createProject(false)} />,
+  }
 
   return (
     <div className="flex h-full flex-col bg-sidebar px-2.5 pb-2.5">
@@ -69,18 +73,21 @@ export function Sidebar({ collapsed, onToggle, onSearch, onShowShortcuts }: Side
         <Entry collapsed={collapsed} label="New task" icon={<Plus />} hint="N" onClick={captureTask} />
         <Entry collapsed={collapsed} label="Search" icon={<Search />} hint="⌘K" onClick={onSearch} />
       </div>
-      <nav aria-label="Main" className="mt-5 grid min-h-0 flex-1 content-start gap-5 overflow-y-auto">
+      <nav aria-label="Main" className="mt-5 grid min-h-0 flex-1 grid-cols-1 content-start gap-5 overflow-y-auto">
         <Group title="Personal" collapsed={collapsed}>
           {PERSONAL.map((destination) => (
             <Entry
               key={destination.to}
               collapsed={collapsed}
               label={destination.label}
+              fullLabel={destination.fullLabel}
               icon={<destination.icon />}
               hint={counts[destination.to]}
+              action={actions[destination.to]}
               link={{ to: destination.to }}
             />
           ))}
+          {!collapsed && <ProjectLinks projects={personalProjects} />}
         </Group>
         <Group title="Nentio Lab" collapsed={collapsed}>
           {SHARED.map((destination) => (
@@ -90,26 +97,11 @@ export function Sidebar({ collapsed, onToggle, onSearch, onShowShortcuts }: Side
               collapsed={collapsed}
               label={destination.label}
               icon={<destination.icon />}
+              action={actions[destination.to]}
               link={{ to: destination.to }}
             />
           ))}
-          {!collapsed && shortcuts.length > 0 && (
-            <div className="mt-1.5 grid gap-px">
-              {shortcuts.map((project) => (
-                <Entry
-                  key={project.id}
-                  collapsed={false}
-                  label={project.name}
-                  icon={
-                    <span className="grid size-4 place-items-center">
-                      <ProjectStatusMark status={project.status} />
-                    </span>
-                  }
-                  link={{ to: '/projects/$projectId', params: { projectId: project.id } }}
-                />
-              ))}
-            </div>
-          )}
+          {!collapsed && <ProjectLinks projects={sharedProjects} />}
         </Group>
       </nav>
       <div className="mt-2 grid gap-px border-t pt-2">
@@ -130,7 +122,7 @@ export function Sidebar({ collapsed, onToggle, onSearch, onShowShortcuts }: Side
 
 function Group({ title, collapsed, children }: { title: string; collapsed: boolean; children: ReactNode }) {
   return (
-    <section aria-label={title} className="grid gap-px">
+    <section aria-label={title} className="grid grid-cols-1 gap-px">
       {collapsed ? (
         <div className="mx-2 mb-1 border-t" />
       ) : (
@@ -141,11 +133,49 @@ function Group({ title, collapsed, children }: { title: string; collapsed: boole
   )
 }
 
+function ProjectLinks({ projects }: { projects: Project[] }) {
+  const current = projects.filter((project) => !project.archived_at && project.status !== 'completed')
+  if (current.length === 0) return null
+  return (
+    <div className="mt-1.5 grid grid-cols-1 gap-px">
+      {current.map((project) => (
+        <Entry
+          key={project.id}
+          collapsed={false}
+          label={project.name}
+          icon={
+            <span className="grid size-4 place-items-center">
+              <ProjectStatusMark status={project.status} />
+            </span>
+          }
+          link={{ to: '/projects/$projectId', params: { projectId: project.id } }}
+        />
+      ))}
+    </div>
+  )
+}
+
+function AddButton({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <Button
+      variant="ghost"
+      size="icon-sm"
+      aria-label={label}
+      onClick={onClick}
+      className="absolute inset-y-0 right-0.5 my-auto"
+    >
+      <Plus className="text-muted-foreground" />
+    </Button>
+  )
+}
+
 interface EntryProps {
   collapsed: boolean
   label: string
+  fullLabel?: string
   icon: ReactNode
   hint?: ReactNode
+  action?: ReactNode
   link?: Pick<LinkProps, 'to' | 'params'>
   exact?: boolean
   onClick?: () => void
@@ -154,7 +184,7 @@ interface EntryProps {
 const ENTRY_CLASS =
   'flex h-8 w-full items-center gap-2.5 rounded-md px-2 text-left text-foreground/85 hover:bg-accent hover:text-foreground [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground'
 
-function Entry({ collapsed, label, icon, hint, link, exact = false, onClick }: EntryProps) {
+function Entry({ collapsed, label, fullLabel = label, icon, hint, action, link, exact = false, onClick }: EntryProps) {
   const content = (
     <>
       {icon}
@@ -166,11 +196,11 @@ function Entry({ collapsed, label, icon, hint, link, exact = false, onClick }: E
       )}
     </>
   )
-  const className = cn(ENTRY_CLASS, collapsed && 'justify-center px-0')
+  const className = cn(ENTRY_CLASS, collapsed && 'justify-center px-0', action && !collapsed && 'pr-9')
   const element = link ? (
     <Link
       {...link}
-      aria-label={collapsed ? label : undefined}
+      aria-label={collapsed ? fullLabel : undefined}
       activeOptions={{ exact, includeSearch: false }}
       className={className}
       activeProps={{ className: 'bg-selected font-medium text-foreground [&_svg]:text-primary' }}
@@ -178,16 +208,24 @@ function Entry({ collapsed, label, icon, hint, link, exact = false, onClick }: E
       {content}
     </Link>
   ) : (
-    <button type="button" aria-label={collapsed ? label : undefined} onClick={onClick} className={className}>
+    <button type="button" aria-label={collapsed ? fullLabel : undefined} onClick={onClick} className={className}>
       {content}
     </button>
   )
 
-  if (!collapsed) return element
+  if (!collapsed) {
+    if (!action) return element
+    return (
+      <div className="relative">
+        {element}
+        {action}
+      </div>
+    )
+  }
   return (
     <Tooltip>
       <TooltipTrigger asChild>{element}</TooltipTrigger>
-      <TooltipContent side="right">{label}</TooltipContent>
+      <TooltipContent side="right">{fullLabel}</TooltipContent>
     </Tooltip>
   )
 }
