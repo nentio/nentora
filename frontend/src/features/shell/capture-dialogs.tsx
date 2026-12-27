@@ -43,7 +43,7 @@ export function IdeaCaptureDialog({ projectId, onClose }: { projectId?: number; 
   const create = useCreateItem()
   const [chosenId, setChosenId] = useState(projectId)
   const [title, setTitle] = useState('')
-  const project = projects.find((entry) => entry.id === chosenId) ?? projects[0]
+  const project = chosenId === undefined ? projects[0] : projects.find((entry) => entry.id === chosenId)
 
   function submit() {
     const trimmed = title.trim()
@@ -83,9 +83,9 @@ export function IdeaCaptureDialog({ projectId, onClose }: { projectId?: number; 
               className="w-full bg-transparent text-lg outline-none placeholder:text-muted-foreground"
             />
             <div className="mt-3 flex items-center justify-between gap-3">
-              <Select value={String(project?.id)} onValueChange={(value) => setChosenId(Number(value))}>
+              <Select value={project ? String(project.id) : ''} onValueChange={(value) => setChosenId(Number(value))}>
                 <SelectTrigger size="sm" aria-label="Project" className="max-w-60 min-w-0">
-                  <SelectValue />
+                  <SelectValue placeholder="Choose a project" />
                 </SelectTrigger>
                 <SelectContent>
                   {groups.map((group) => (
@@ -100,7 +100,7 @@ export function IdeaCaptureDialog({ projectId, onClose }: { projectId?: number; 
                   ))}
                 </SelectContent>
               </Select>
-              <Button type="submit" size="sm" disabled={!title.trim() || create.isPending}>
+              <Button type="submit" size="sm" disabled={!title.trim() || !project || create.isPending}>
                 Add idea
               </Button>
             </div>

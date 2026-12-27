@@ -211,6 +211,21 @@ test('explains when the tasks of an item cannot be loaded', async ({ page, membe
   await expect(itemPanel(page).getByText('Break this item into steps you can plan by day.')).toBeVisible()
 })
 
+test('never offers a shared project for an idea from a personal project', async ({ page, member }) => {
+  expect(member).toBeTruthy()
+  const { projectId } = await planReplay(page)
+  await post(page, '/projects', { name: 'Shared roadmap', status: 'active' })
+  await page.route('**/api/v1/personal/projects', (route) => route.fulfill({ status: 400, json: {} }))
+  await page.goto(`/projects/${projectId}`)
+  await expect(page.getByRole('heading', { name: 'RinChess', level: 1 })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Nentio Lab' }).getByRole('link', { name: 'Shared roadmap' }).first()).toBeVisible()
+  await page.keyboard.press('i')
+  const dialog = page.getByRole('dialog', { name: 'New idea' })
+  await expect(dialog).toBeVisible()
+  await dialog.getByRole('textbox').fill('A private idea')
+  await expect(dialog.getByRole('button', { name: 'Add idea' })).toBeDisabled()
+})
+
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
 
