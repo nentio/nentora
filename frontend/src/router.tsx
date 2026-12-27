@@ -88,12 +88,11 @@ const tasksRoute = createRoute({
   getParentRoute: () => appRoute,
   id: 'tasks',
   validateSearch: (search): { task?: number } => ({ task: positiveInteger(search.task) }),
-  loader: ({ context: { queryClient } }) =>
-    Promise.all([
-      queryClient.ensureQueryData(openTasksQuery),
-      queryClient.ensureQueryData(personalProjectsQuery),
-      queryClient.ensureQueryData(personalItemsQuery),
-    ]),
+  loader: ({ context: { queryClient } }) => {
+    void queryClient.prefetchQuery(personalProjectsQuery)
+    void queryClient.prefetchQuery(personalItemsQuery)
+    return queryClient.ensureQueryData(openTasksQuery)
+  },
   component: TasksLayout,
 })
 

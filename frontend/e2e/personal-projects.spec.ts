@@ -242,6 +242,14 @@ test('explains when the project items cannot be loaded', async ({ page, member }
   await expect(page.getByRole('option', { name: /Experience Replay/ })).toBeVisible()
 })
 
+test('opens the planner when personal projects cannot be loaded', async ({ page, member }) => {
+  expect(member).toBeTruthy()
+  await post(page, '/tasks', { title: 'Read the paper' })
+  await page.route(/\/api\/v1\/personal\/(items|projects)$/, (route) => route.fulfill({ status: 400, json: {} }))
+  await page.goto('/inbox')
+  await expect(row(page, 'Read the paper')).toBeVisible()
+})
+
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
 
