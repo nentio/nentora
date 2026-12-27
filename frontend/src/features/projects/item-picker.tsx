@@ -40,10 +40,32 @@ export function ItemPicker({ value, onChange, children }: ItemPickerProps) {
 }
 
 function ItemOptions({ value, onSelect }: { value: number | null; onSelect: (itemId: number | null) => void }) {
-  const { data: items = [] } = useQuery(personalItemsQuery)
-  const { data: projects = [] } = useQuery(personalProjectsQuery)
-  const groups = projects
-    .map((project) => ({ project, items: linkableItems(items, project, value) }))
+  const items = useQuery(personalItemsQuery)
+  const projects = useQuery(personalProjectsQuery)
+
+  if (!items.data || !projects.data) {
+    const error = items.error ?? projects.error
+    if (!error) return <p className="p-3 text-muted-foreground">Loading items…</p>
+    return (
+      <p className="p-3 text-muted-foreground">
+        {error.message}{' '}
+        <button
+          type="button"
+          onClick={() => {
+            if (items.error) void items.refetch()
+            if (projects.error) void projects.refetch()
+          }}
+          className="font-medium text-primary hover:underline"
+        >
+          Try again
+        </button>
+      </p>
+    )
+  }
+
+  const available = items.data
+  const groups = projects.data
+    .map((project) => ({ project, items: linkableItems(available, project, value) }))
     .filter((group) => group.items.length > 0)
 
   if (groups.length === 0) {

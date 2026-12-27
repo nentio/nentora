@@ -226,6 +226,22 @@ test('never offers a shared project for an idea from a personal project', async 
   await expect(dialog.getByRole('button', { name: 'Add idea' })).toBeDisabled()
 })
 
+test('explains when the project items cannot be loaded', async ({ page, member }) => {
+  expect(member).toBeTruthy()
+  await planReplay(page)
+  await page.goto('/overview')
+  await page.route('**/api/v1/personal/items', (route) => route.fulfill({ status: 400, json: {} }))
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Nentio Lab', level: 1 })).toBeVisible()
+  await page.keyboard.press('n')
+  await page.getByRole('dialog').getByRole('button', { name: 'Project' }).click()
+  await expect(page.getByText('The server answered with status 400.')).toBeVisible()
+  await expect(page.getByText('Your personal projects have no open items.')).toBeHidden()
+  await page.unroute('**/api/v1/personal/items')
+  await page.getByRole('button', { name: 'Try again' }).click()
+  await expect(page.getByRole('option', { name: /Experience Replay/ })).toBeVisible()
+})
+
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
 
