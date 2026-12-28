@@ -30,8 +30,7 @@ pub fn web_address(field: &'static str, value: Option<String>) -> ApiResult<Opti
     let Some(value) = value else {
         return Ok(None);
     };
-    let address = required_text(field, &value, WEB_ADDRESS_LENGTH)?;
-    let url = Url::parse(&address)
+    let url = Url::parse(&value)
         .ok()
         .filter(|url| matches!(url.scheme(), "http" | "https"))
         .ok_or_else(|| {
@@ -46,7 +45,7 @@ pub fn web_address(field: &'static str, value: Option<String>) -> ApiResult<Opti
             "Remove the username, password, or token from the address.",
         ));
     }
-    Ok(Some(url.into()))
+    optional_text(field, url.as_str(), WEB_ADDRESS_LENGTH).map(Some)
 }
 
 pub fn is_supported_date(date: Date) -> bool {

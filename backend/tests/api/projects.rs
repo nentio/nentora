@@ -97,6 +97,7 @@ async fn a_repository_link_must_be_a_web_address() {
     let client = app.admin().await;
     let id = project(&client).await;
     let long = format!("https://example.com/{}", "a".repeat(2000));
+    let long_once_encoded = format!("https://example.com/{}", "ü".repeat(1000));
     for link in [
         "",
         "github.com/nentio/nentora",
@@ -109,6 +110,7 @@ async fn a_repository_link_must_be_a_web_address() {
         "https://token@github.com/nentio/nentora",
         "https://user:secret@github.com/nentio/nentora",
         &long,
+        &long_once_encoded,
     ] {
         let reply = client
             .patch(
