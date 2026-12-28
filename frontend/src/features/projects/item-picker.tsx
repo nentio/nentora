@@ -37,7 +37,7 @@ export function ItemPicker({
       <PopoverContent align="start" className="w-80 max-w-[calc(100vw-2rem)] p-0">
         <ItemOptions
           value={value}
-          removable={value !== null || milestoneId !== null}
+          milestoneId={milestoneId}
           onSelect={(itemId) => {
             setOpen(false)
             if (itemId !== value || milestoneId !== null) onChange(itemId)
@@ -57,12 +57,13 @@ export function ItemPicker({
 
 interface ItemOptionsProps {
   value: number | null
-  removable: boolean
+  milestoneId: number | null
   onSelect: (itemId: number | null) => void
   onSelectMilestone?: (milestoneId: number) => void
 }
 
-function ItemOptions({ value, removable, onSelect, onSelectMilestone }: ItemOptionsProps) {
+function ItemOptions({ value, milestoneId, onSelect, onSelectMilestone }: ItemOptionsProps) {
+  const removable = value !== null || milestoneId !== null
   const items = useQuery(personalItemsQuery)
   const projects = useQuery(personalProjectsQuery)
 
@@ -95,7 +96,7 @@ function ItemOptions({ value, removable, onSelect, onSelectMilestone }: ItemOpti
     }))
     .filter((group) => group.items.length > 0 || group.milestones.length > 0)
 
-  if (groups.length === 0) {
+  if (groups.length === 0 && !removable) {
     return (
       <p className="p-3 leading-relaxed text-muted-foreground">
         Your personal projects have no open items. Add one there first.
@@ -146,6 +147,7 @@ function ItemOptions({ value, removable, onSelect, onSelectMilestone }: ItemOpti
               >
                 <Plus />
                 <span className="min-w-0 flex-1 truncate">New item in {milestone.name}</span>
+                {milestone.id === milestoneId && <Check aria-label="Current milestone" />}
               </CommandItem>
             ))}
           </CommandGroup>
