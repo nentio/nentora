@@ -1,4 +1,5 @@
 import { useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { CalendarDays, Flag, FolderKanban, Plus, Repeat } from 'lucide-react'
 import { toast } from 'sonner'
 import { cn } from 'cn'
@@ -10,7 +11,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { useItemContext } from '@/features/projects/api'
+import { personalItemsQuery } from '@/features/projects/api'
 import { ItemPicker } from '@/features/projects/item-picker'
 import { formatDay, formatDue, type IsoDate } from '@/lib/dates'
 import { useToday } from '@/lib/use-today'
@@ -50,8 +51,15 @@ export function TaskComposer({ defaultDate, itemId: fixedItemId, announce = fals
   const create = useCreateTask()
   const [draft, setDraft] = useState<Draft>({ ...EMPTY_DRAFT, scheduled: defaultDate, itemId: fixedItemId ?? null })
   const { title, scheduled, deadline, recurrence, priority, itemId } = draft
-  const chosenItem = useItemContext(itemId)?.item
+  const { data: items = [] } = useQuery(personalItemsQuery)
+  const chosenItem = items.find((item) => item.id === itemId)
   const change = (changes: Partial<Draft>) => setDraft((current) => ({ ...current, ...changes }))
+
+  function chooseItem(id: number | null) {
+    const untitled = !title.trim() || title === chosenItem?.title
+    const nextTitle = items.find((item) => item.id === id)?.title
+    change({ itemId: id, title: untitled && nextTitle ? nextTitle : title })
+  }
 
   function submit(keepOpen: boolean) {
     const trimmed = title.trim()
@@ -139,7 +147,7 @@ export function TaskComposer({ defaultDate, itemId: fixedItemId, announce = fals
           </DropdownMenuContent>
         </DropdownMenu>
         {fixedItemId === undefined && (
-          <ItemPicker value={itemId} onChange={(id) => change({ itemId: id })}>
+          <ItemPicker value={itemId} onChange={chooseItem}>
             <Chip active={itemId !== null} icon={<FolderKanban />}>
               <span className="max-w-40 truncate">{chosenItem?.title ?? 'Project'}</span>
             </Chip>
