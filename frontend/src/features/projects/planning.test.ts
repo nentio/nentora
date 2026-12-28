@@ -31,6 +31,7 @@ function project(fields: Partial<Project>): Project {
     status: 'active',
     start_date: null,
     target_date: null,
+    repository_url: null,
     archived_at: null,
     created_at: '2026-12-01T09:00:00Z',
     updated_at: '2026-12-01T09:00:00Z',

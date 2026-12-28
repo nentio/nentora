@@ -1,3 +1,4 @@
+use axum::http::Uri;
 use time::Date;
 
 use crate::error::{ApiError, ApiResult};
@@ -5,6 +6,7 @@ use crate::error::{ApiError, ApiResult};
 pub const NAME_LENGTH: usize = 120;
 pub const TITLE_LENGTH: usize = 300;
 pub const DESCRIPTION_LENGTH: usize = 20_000;
+const WEB_ADDRESS_LENGTH: usize = 2_000;
 
 pub fn required_text(field: &'static str, value: &str, max: usize) -> ApiResult<String> {
     let value = value.trim();
@@ -22,6 +24,20 @@ pub fn optional_text(field: &'static str, value: &str, max: usize) -> ApiResult<
         ));
     }
     Ok(value.trim_end().to_owned())
+}
+
+pub fn web_address(field: &'static str, value: Option<String>) -> ApiResult<Option<String>> {
+    let Some(value) = value else {
+        return Ok(None);
+    };
+    let address = required_text(field, &value, WEB_ADDRESS_LENGTH)?;
+    match address.parse::<Uri>() {
+        Ok(uri) if matches!(uri.scheme_str(), Some("http" | "https")) => Ok(Some(address)),
+        _ => Err(ApiError::validation(
+            field,
+            "Enter a full address that starts with http:// or https://.",
+        )),
+    }
 }
 
 pub fn is_supported_date(date: Date) -> bool {

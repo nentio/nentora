@@ -24,6 +24,7 @@ struct ProjectRow {
     status: ProjectStatus,
     start_date: Option<Date>,
     target_date: Option<Date>,
+    repository_url: Option<String>,
     archived_at: Option<Timestamp>,
     created_at: Timestamp,
     updated_at: Timestamp,
@@ -111,6 +112,7 @@ async fn assemble(
             status: row.status,
             start_date: row.start_date,
             target_date: row.target_date,
+            repository_url: row.repository_url,
             archived_at: row.archived_at,
             created_at: row.created_at,
             updated_at: row.updated_at,
@@ -181,16 +183,18 @@ pub async fn create(
         &request.description,
         validate::DESCRIPTION_LENGTH,
     )?;
+    let repository_url = validate::web_address("repository_url", request.repository_url)?;
     let mut transaction = db::begin_write(pool).await?;
     let result = sqlx::query(
-        "INSERT INTO projects (name, description, status, start_date, target_date, owner_id, created_at, updated_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7)",
+        "INSERT INTO projects (name, description, status, start_date, target_date, repository_url, owner_id, created_at, updated_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?8)",
     )
     .bind(name)
     .bind(description)
     .bind(request.status)
     .bind(request.start_date)
     .bind(request.target_date)
+    .bind(repository_url)
     .bind(owner_id)
     .bind(Timestamp::now())
     .execute(&mut *transaction)
@@ -213,8 +217,10 @@ pub async fn update(
     check_period(start_date, target_date)?;
     let name = changes.name.unwrap_or(current.name);
     let description = changes.description.unwrap_or(current.description);
+    let repository_url = changes.repository_url.unwrap_or(current.repository_url);
     sqlx::query(
-        "UPDATE projects SET name = ?, description = ?, status = ?, start_date = ?, target_date = ?, updated_at = ?
+        "UPDATE projects SET name = ?, description = ?, status = ?, start_date = ?, target_date = ?,
+                repository_url = ?, updated_at = ?
          WHERE id = ?",
     )
     .bind(validate::required_text("name", &name, validate::NAME_LENGTH)?)
@@ -222,6 +228,7 @@ pub async fn update(
     .bind(changes.status.unwrap_or(current.status))
     .bind(start_date)
     .bind(target_date)
+    .bind(validate::web_address("repository_url", repository_url)?)
     .bind(Timestamp::now())
     .bind(id)
     .execute(&mut *transaction)
