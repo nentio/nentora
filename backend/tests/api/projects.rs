@@ -77,6 +77,16 @@ async fn a_project_links_to_its_repository() {
         moved.body["repository_url"],
         "http://git.example.com:3000/nentora"
     );
+    let international = client
+        .patch(
+            &path,
+            json!({ "repository_url": "https://müller.example/nentora" }),
+        )
+        .await;
+    assert_eq!(
+        international.body["repository_url"],
+        "https://xn--mller-kva.example/nentora"
+    );
     let removed = client.patch(&path, json!({ "repository_url": null })).await;
     assert_eq!(removed.body["repository_url"], Value::Null);
 }
@@ -96,7 +106,8 @@ async fn a_repository_link_must_be_a_web_address() {
         "git@github.com:nentio/nentora.git",
         "ssh://git@github.com/nentio/nentora",
         "https://",
-        "https://example.com/a b",
+        "https://token@github.com/nentio/nentora",
+        "https://user:secret@github.com/nentio/nentora",
         &long,
     ] {
         let reply = client

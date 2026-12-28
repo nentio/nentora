@@ -1,5 +1,5 @@
-use axum::http::Uri;
 use time::Date;
+use url::Url;
 
 use crate::error::{ApiError, ApiResult};
 
@@ -31,13 +31,22 @@ pub fn web_address(field: &'static str, value: Option<String>) -> ApiResult<Opti
         return Ok(None);
     };
     let address = required_text(field, &value, WEB_ADDRESS_LENGTH)?;
-    match address.parse::<Uri>() {
-        Ok(uri) if matches!(uri.scheme_str(), Some("http" | "https")) => Ok(Some(address)),
-        _ => Err(ApiError::validation(
+    let url = Url::parse(&address)
+        .ok()
+        .filter(|url| matches!(url.scheme(), "http" | "https"))
+        .ok_or_else(|| {
+            ApiError::validation(
+                field,
+                "Enter a full address that starts with http:// or https://.",
+            )
+        })?;
+    if !url.username().is_empty() || url.password().is_some() {
+        return Err(ApiError::validation(
             field,
-            "Enter a full address that starts with http:// or https://.",
-        )),
+            "Remove the username, password, or token from the address.",
+        ));
     }
+    Ok(Some(url.into()))
 }
 
 pub fn is_supported_date(date: Date) -> bool {
