@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Check, Unlink } from 'lucide-react'
+import { Check, Plus, Unlink } from 'lucide-react'
 import {
   Command,
   CommandEmpty,
@@ -11,16 +11,24 @@ import {
 } from '@/components/ui/command'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { personalItemsQuery, personalProjectsQuery } from './api'
-import { linkableItems } from './planning'
+import { linkableItems, openMilestones } from './planning'
 import { ItemStatusMark } from './status'
 
 interface ItemPickerProps {
   value: number | null
   onChange: (itemId: number | null) => void
+  milestoneId?: number | null
+  onChooseMilestone?: (milestoneId: number) => void
   children: ReactNode
 }
 
-export function ItemPicker({ value, onChange, children }: ItemPickerProps) {
+export function ItemPicker({
+  value,
+  onChange,
+  milestoneId = null,
+  onChooseMilestone,
+  children,
+}: ItemPickerProps) {
   const [open, setOpen] = useState(false)
 
   return (
@@ -29,17 +37,32 @@ export function ItemPicker({ value, onChange, children }: ItemPickerProps) {
       <PopoverContent align="start" className="w-80 max-w-[calc(100vw-2rem)] p-0">
         <ItemOptions
           value={value}
+          removable={value !== null || milestoneId !== null}
           onSelect={(itemId) => {
             setOpen(false)
-            if (itemId !== value) onChange(itemId)
+            if (itemId !== value || milestoneId !== null) onChange(itemId)
           }}
+          onSelectMilestone={
+            onChooseMilestone &&
+            ((id) => {
+              setOpen(false)
+              onChooseMilestone(id)
+            })
+          }
         />
       </PopoverContent>
     </Popover>
   )
 }
 
-function ItemOptions({ value, onSelect }: { value: number | null; onSelect: (itemId: number | null) => void }) {
+interface ItemOptionsProps {
+  value: number | null
+  removable: boolean
+  onSelect: (itemId: number | null) => void
+  onSelectMilestone?: (milestoneId: number) => void
+}
+
+function ItemOptions({ value, removable, onSelect, onSelectMilestone }: ItemOptionsProps) {
   const items = useQuery(personalItemsQuery)
   const projects = useQuery(personalProjectsQuery)
 
@@ -65,8 +88,12 @@ function ItemOptions({ value, onSelect }: { value: number | null; onSelect: (ite
 
   const available = items.data
   const groups = projects.data
-    .map((project) => ({ project, items: linkableItems(available, project, value) }))
-    .filter((group) => group.items.length > 0)
+    .map((project) => ({
+      project,
+      items: linkableItems(available, project, value),
+      milestones: onSelectMilestone ? openMilestones(project) : [],
+    }))
+    .filter((group) => group.items.length > 0 || group.milestones.length > 0)
 
   if (groups.length === 0) {
     return (
@@ -81,14 +108,14 @@ function ItemOptions({ value, onSelect }: { value: number | null; onSelect: (ite
       <CommandInput placeholder="Find an item" />
       <CommandList>
         <CommandEmpty>Nothing matches. Try another word.</CommandEmpty>
-        {value !== null && (
+        {removable && (
           <CommandGroup>
             <CommandItem value="remove" onSelect={() => onSelect(null)}>
               <Unlink /> Remove from project
             </CommandItem>
           </CommandGroup>
         )}
-        {groups.map(({ project, items: options }) => (
+        {groups.map(({ project, items: options, milestones }) => (
           <CommandGroup key={project.id} heading={project.name}>
             {options.map((item) => {
               const milestone = project.milestones.find((entry) => entry.id === item.milestone_id)
@@ -110,6 +137,17 @@ function ItemOptions({ value, onSelect }: { value: number | null; onSelect: (ite
                 </CommandItem>
               )
             })}
+            {milestones.map((milestone) => (
+              <CommandItem
+                key={`milestone ${milestone.id}`}
+                value={`milestone ${milestone.id}`}
+                keywords={[milestone.name, project.name]}
+                onSelect={() => onSelectMilestone?.(milestone.id)}
+              >
+                <Plus />
+                <span className="min-w-0 flex-1 truncate">New item in {milestone.name}</span>
+              </CommandItem>
+            ))}
           </CommandGroup>
         ))}
       </CommandList>

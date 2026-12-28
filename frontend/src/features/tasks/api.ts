@@ -4,13 +4,14 @@ import {
   useMutation,
   useQueryClient,
   type QueryClient,
+  type QueryKey,
 } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { personalItemsQuery } from '@/features/projects/api'
 import { api, unwrap, type Schemas } from '@/lib/api/client'
 import { fromIso, toIso, type IsoDate } from '@/lib/dates'
 import { placeAfter } from '@/lib/ordering'
-import { refresh, refreshWhenIdle, TASKS } from '@/lib/query'
+import { PROJECTS, refresh, refreshWhenIdle, TASKS } from '@/lib/query'
 
 export type Task = Schemas['Task']
 export type Subtask = Schemas['Subtask']
@@ -61,8 +62,8 @@ export const completedHistoryQuery = infiniteQueryOptions({
 
 type OptimisticChange<Variables> = (tasks: Task[], variables: Variables) => Task[]
 
-function refreshTasks(queryClient: QueryClient) {
-  void refresh(queryClient, personalItemsQuery.queryKey)
+function refreshTasks(queryClient: QueryClient, projectData: QueryKey = personalItemsQuery.queryKey) {
+  void refresh(queryClient, projectData)
   void refreshWhenIdle(queryClient, TASKS)
 }
 
@@ -134,7 +135,8 @@ export function useCreateTask() {
           : open && [...open, task],
       )
     },
-    onSettled: () => refreshTasks(queryClient),
+    onSettled: (_task, _error, { milestone_id }) =>
+      refreshTasks(queryClient, milestone_id ? PROJECTS : undefined),
   })
 }
 
