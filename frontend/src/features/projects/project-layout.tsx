@@ -1,7 +1,17 @@
 import { useState } from 'react'
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { Link, Outlet, useNavigate } from '@tanstack/react-router'
-import { Archive, ArchiveRestore, ChevronDown, Ellipsis, Lightbulb, Lock, Pencil, Trash2 } from 'lucide-react'
+import {
+  Archive,
+  ArchiveRestore,
+  ChevronDown,
+  Ellipsis,
+  FolderGit2,
+  Lightbulb,
+  Lock,
+  Pencil,
+  Trash2,
+} from 'lucide-react'
 import { cn } from 'cn'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { Page } from '@/components/page'
@@ -144,6 +154,17 @@ function ProjectHeader({ project }: { project: Project }) {
           <span className="inline-flex items-center gap-1.5 text-muted-foreground">
             <Lock className="size-3.5" /> Only you
           </span>
+        )}
+        {project.repository_url && (
+          <a
+            href={project.repository_url}
+            title={project.repository_url}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1.5 text-muted-foreground hover:text-foreground"
+          >
+            <FolderGit2 className="size-3.5" /> Repository
+          </a>
         )}
         {project.start_date && (
           <span className="text-muted-foreground">{project.start_date > today ? 'Starts' : 'Started'} {formatShort(project.start_date, today)}</span>

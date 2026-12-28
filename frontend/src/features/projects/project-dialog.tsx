@@ -73,6 +73,7 @@ function ProjectForm({ personal, title, action, project, error, pending, onClose
   const [status, setStatus] = useState<ProjectStatus>(project?.status ?? 'planned')
   const [startDate, setStartDate] = useState(project?.start_date ?? null)
   const [targetDate, setTargetDate] = useState(project?.target_date ?? null)
+  const [repositoryUrl, setRepositoryUrl] = useState(project?.repository_url ?? '')
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
@@ -87,7 +88,14 @@ function ProjectForm({ personal, title, action, project, error, pending, onClose
           className="grid gap-4"
           onSubmit={(event) => {
             event.preventDefault()
-            onSubmit({ name, description, status, start_date: startDate, target_date: targetDate })
+            onSubmit({
+              name,
+              description,
+              status,
+              start_date: startDate,
+              target_date: targetDate,
+              repository_url: repositoryUrl.trim() || null,
+            })
           }}
         >
           <FormField label="Name" error={fieldError(error, 'name')}>
@@ -110,6 +118,18 @@ function ProjectForm({ personal, title, action, project, error, pending, onClose
                 value={description}
                 onChange={(event) => setDescription(event.target.value)}
                 className="max-h-60"
+              />
+            )}
+          </FormField>
+          <FormField label="Repository link" error={fieldError(error, 'repository_url')}>
+            {(control) => (
+              <Input
+                {...control}
+                type="url"
+                placeholder="https://github.com/…"
+                maxLength={2000}
+                value={repositoryUrl}
+                onChange={(event) => setRepositoryUrl(event.target.value)}
               />
             )}
           </FormField>
@@ -137,7 +157,9 @@ function ProjectForm({ personal, title, action, project, error, pending, onClose
               {(control) => <DateField {...control} value={targetDate} onChange={setTargetDate} />}
             </FormField>
           </div>
-          <FormError message={generalError(error, ['name', 'description', 'start_date', 'target_date'])} />
+          <FormError
+            message={generalError(error, ['name', 'description', 'repository_url', 'start_date', 'target_date'])}
+          />
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>
               Cancel
