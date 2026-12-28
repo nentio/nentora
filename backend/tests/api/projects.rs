@@ -52,6 +52,78 @@ async fn every_member_shares_every_project() {
 }
 
 #[tokio::test]
+async fn a_project_links_to_its_repository() {
+    let app = TestApp::new().await;
+    let client = app.admin().await;
+    let link = "https://github.com/nentio/nentora";
+    let created = create(
+        &client,
+        "/projects",
+        json!({ "name": "Nentora", "status": "active", "repository_url": link }),
+    )
+    .await;
+    assert_eq!(created["repository_url"], link);
+    let path = format!("/projects/{}", created["id"]);
+
+    let renamed = client.patch(&path, json!({ "name": "Nentora 2" })).await;
+    assert_eq!(renamed.body["repository_url"], link);
+    let moved = client
+        .patch(
+            &path,
+            json!({ "repository_url": " http://git.example.com:3000/nentora " }),
+        )
+        .await;
+    assert_eq!(
+        moved.body["repository_url"],
+        "http://git.example.com:3000/nentora"
+    );
+    let international = client
+        .patch(
+            &path,
+            json!({ "repository_url": "https://müller.example/nentora" }),
+        )
+        .await;
+    assert_eq!(
+        international.body["repository_url"],
+        "https://xn--mller-kva.example/nentora"
+    );
+    let removed = client.patch(&path, json!({ "repository_url": null })).await;
+    assert_eq!(removed.body["repository_url"], Value::Null);
+}
+
+#[tokio::test]
+async fn a_repository_link_must_be_a_web_address() {
+    let app = TestApp::new().await;
+    let client = app.admin().await;
+    let id = project(&client).await;
+    let long = format!("https://example.com/{}", "a".repeat(2000));
+    let long_once_encoded = format!("https://example.com/{}", "ü".repeat(1000));
+    for link in [
+        "",
+        "github.com/nentio/nentora",
+        "/nentio/nentora",
+        "javascript:alert(1)",
+        "javascript://example.com/%0Aalert(1)",
+        "git@github.com:nentio/nentora.git",
+        "ssh://git@github.com/nentio/nentora",
+        "https://",
+        "https://token@github.com/nentio/nentora",
+        "https://user:secret@github.com/nentio/nentora",
+        &long,
+        &long_once_encoded,
+    ] {
+        let reply = client
+            .patch(
+                &format!("/projects/{id}"),
+                json!({ "repository_url": link }),
+            )
+            .await;
+        assert_eq!(reply.status, StatusCode::UNPROCESSABLE_ENTITY, "{link}");
+        assert_eq!(reply.body["error"]["field"], "repository_url");
+    }
+}
+
+#[tokio::test]
 async fn progress_ignores_ideas_and_discarded_items() {
     let app = TestApp::new().await;
     let client = app.admin().await;

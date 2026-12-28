@@ -1,10 +1,12 @@
 use time::Date;
+use url::Url;
 
 use crate::error::{ApiError, ApiResult};
 
 pub const NAME_LENGTH: usize = 120;
 pub const TITLE_LENGTH: usize = 300;
 pub const DESCRIPTION_LENGTH: usize = 20_000;
+const WEB_ADDRESS_LENGTH: usize = 2_000;
 
 pub fn required_text(field: &'static str, value: &str, max: usize) -> ApiResult<String> {
     let value = value.trim();
@@ -22,6 +24,28 @@ pub fn optional_text(field: &'static str, value: &str, max: usize) -> ApiResult<
         ));
     }
     Ok(value.trim_end().to_owned())
+}
+
+pub fn web_address(field: &'static str, value: Option<String>) -> ApiResult<Option<String>> {
+    let Some(value) = value else {
+        return Ok(None);
+    };
+    let url = Url::parse(&value)
+        .ok()
+        .filter(|url| matches!(url.scheme(), "http" | "https"))
+        .ok_or_else(|| {
+            ApiError::validation(
+                field,
+                "Enter a full address that starts with http:// or https://.",
+            )
+        })?;
+    if !url.username().is_empty() || url.password().is_some() {
+        return Err(ApiError::validation(
+            field,
+            "Remove the username, password, or token from the address.",
+        ));
+    }
+    optional_text(field, url.as_str(), WEB_ADDRESS_LENGTH).map(Some)
 }
 
 pub fn is_supported_date(date: Date) -> bool {

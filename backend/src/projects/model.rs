@@ -43,6 +43,8 @@ pub struct Project {
     #[schema(required)]
     pub target_date: Option<Date>,
     #[schema(required)]
+    pub repository_url: Option<String>,
+    #[schema(required)]
     pub archived_at: Option<Timestamp>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
@@ -111,6 +113,7 @@ pub struct CreateProject {
     pub status: ProjectStatus,
     pub start_date: Option<Date>,
     pub target_date: Option<Date>,
+    pub repository_url: Option<String>,
 }
 
 #[derive(Deserialize, ToSchema)]
@@ -123,6 +126,8 @@ pub struct UpdateProject {
     pub start_date: Option<Option<Date>>,
     #[serde(default, deserialize_with = "nullable")]
     pub target_date: Option<Option<Date>>,
+    #[serde(default, deserialize_with = "nullable")]
+    pub repository_url: Option<Option<String>>,
 }
 
 #[derive(Deserialize, ToSchema)]

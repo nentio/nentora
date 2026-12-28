@@ -564,6 +564,7 @@ export interface components {
         CreateProject: {
             description?: string;
             name: string;
+            repository_url?: string | null;
             /** Format: date */
             start_date?: string | null;
             status: components["schemas"]["ProjectStatus"];
@@ -698,6 +699,7 @@ export interface components {
             name: string;
             personal: boolean;
             progress: components["schemas"]["Progress"];
+            repository_url: string | null;
             /** Format: date */
             start_date: string | null;
             status: components["schemas"]["ProjectStatus"];
@@ -815,6 +817,7 @@ export interface components {
         UpdateProject: {
             description?: string | null;
             name?: string | null;
+            repository_url?: string | null;
             /** Format: date */
             start_date?: string | null;
             status?: components["schemas"]["ProjectStatus"] | null;
