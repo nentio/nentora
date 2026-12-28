@@ -1833,6 +1833,13 @@
             ],
             "format": "int64"
           },
+          "milestone_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
           "parent_id": {
             "type": [
               "integer",

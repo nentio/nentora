@@ -60,6 +60,7 @@ pub struct CreateTask {
     pub deadline: Option<Date>,
     pub recurrence: Option<Recurrence>,
     pub item_id: Option<i64>,
+    pub milestone_id: Option<i64>,
 }
 
 #[derive(Deserialize, ToSchema)]
