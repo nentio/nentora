@@ -75,6 +75,22 @@ test('links a project to its repository', async ({ page, member }) => {
   await expect(link).toHaveCount(0)
 })
 
+test.describe('on a phone in landscape', () => {
+  test.use({ viewport: { width: 844, height: 340 }, hasTouch: true, isMobile: true })
+
+  test('reaches every part of the project dialog', async ({ page, member }) => {
+    expect(member).toBeTruthy()
+    await page.goto('/projects')
+    await page.getByRole('button', { name: 'New project' }).click()
+    const create = page.getByRole('button', { name: 'Create project' })
+    await create.scrollIntoViewIfNeeded()
+    await expect(create).toBeInViewport({ ratio: 1 })
+    const heading = page.getByRole('heading', { name: 'New project' })
+    await heading.scrollIntoViewIfNeeded()
+    await expect(heading).toBeInViewport({ ratio: 1 })
+  })
+})
+
 test('discards a new item with Escape', async ({ page, member }) => {
   await page.getByRole('region', { name: 'Nentio Lab' }).getByRole('link', { name: 'Projects', exact: true }).click()
   await page.getByRole('button', { name: 'New project' }).click()
