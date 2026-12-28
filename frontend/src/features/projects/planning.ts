@@ -56,6 +56,11 @@ export function linkableItems(items: PersonalItem[], project: Project, linkedId:
   )
 }
 
+export function openMilestones(project: Project): Milestone[] {
+  if (project.archived_at !== null) return []
+  return project.milestones.filter((milestone) => milestone.completed_at === null)
+}
+
 export function suggestsCompletion(status: ItemStatus, tasks: PersonalItem['tasks'] | undefined): boolean {
   return (
     tasks !== undefined &&

@@ -300,7 +300,13 @@ pub async fn create(pool: &SqlitePool, owner_id: i64, request: CreateTask) -> Ap
     let scheduled_date = validate::date("scheduled_date", request.scheduled_date)?;
     let deadline = validate::date("deadline", request.deadline)?;
     let recurrence = check_recurrence(request.recurrence, scheduled_date)?;
-    let task = NewTask {
+    if request.item_id.is_some() && request.milestone_id.is_some() {
+        return Err(ApiError::validation(
+            "milestone_id",
+            "Choose either an item or a milestone.",
+        ));
+    }
+    let mut task = NewTask {
         parent_id: request.parent_id,
         title: validate::required_text("title", &request.title, validate::TITLE_LENGTH)?,
         description: validate::optional_text(
@@ -317,7 +323,11 @@ pub async fn create(pool: &SqlitePool, owner_id: i64, request: CreateTask) -> Ap
     let mut transaction = db::begin_write(pool).await?;
     check_item(&mut transaction, owner_id, request.item_id).await?;
     if let Some(parent_id) = request.parent_id {
-        if scheduled_date.is_some() || deadline.is_some() || request.item_id.is_some() {
+        if scheduled_date.is_some()
+            || deadline.is_some()
+            || request.item_id.is_some()
+            || request.milestone_id.is_some()
+        {
             return Err(ApiError::Conflict("Subtasks follow their parent task."));
         }
         let parent = load_top_level(&mut transaction, owner_id, parent_id).await?;
@@ -327,6 +337,17 @@ pub async fn create(pool: &SqlitePool, owner_id: i64, request: CreateTask) -> Ap
             ));
         }
         touch(&mut transaction, parent_id).await?;
+    }
+    if let Some(milestone_id) = request.milestone_id {
+        let item_id =
+            projects::create_in_milestone(&mut transaction, owner_id, milestone_id, &task.title)
+                .await?;
+        task.item_id = Some(item_id.ok_or_else(|| {
+            ApiError::validation(
+                "milestone_id",
+                "That milestone is not part of your personal projects.",
+            )
+        })?);
     }
     let id = insert(&mut transaction, owner_id, task, Timestamp::now()).await?;
     let task = view(&mut transaction, owner_id, id).await?;

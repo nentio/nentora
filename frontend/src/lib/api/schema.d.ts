@@ -577,6 +577,8 @@ export interface components {
             /** Format: int64 */
             item_id?: number | null;
             /** Format: int64 */
+            milestone_id?: number | null;
+            /** Format: int64 */
             parent_id?: number | null;
             priority?: components["schemas"]["Priority"];
             recurrence?: components["schemas"]["Recurrence"] | null;

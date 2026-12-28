@@ -74,6 +74,82 @@ async fn updates_keep_replace_or_remove_the_association() {
 }
 
 #[tokio::test]
+async fn a_task_added_to_a_milestone_gets_its_own_item() {
+    let app = TestApp::new().await;
+    let mira = app.member("mira").await;
+    let (project, _) = personal_item(&mira, "Experience Replay").await;
+    let phase = milestone(&mira, project, "Phase IV-C").await;
+    let payload = json!({ "title": " Plot the losses ", "milestone_id": phase });
+    let task = create(&mira, "/tasks", payload).await;
+
+    let plan = mira.get(&format!("/projects/{project}")).await.body;
+    assert_eq!(
+        titles(&plan["items"]),
+        ["Experience Replay", "Plot the losses"]
+    );
+    let added = &plan["items"][1];
+    assert_eq!(added["id"], task["item_id"]);
+    assert_eq!(added["milestone_id"], phase);
+    assert_eq!(added["status"], "planned");
+    assert_eq!(added["creator_name"], "mira");
+    assert_eq!(progress(&mira, added["id"].as_i64().unwrap()).await, (0, 1));
+}
+
+#[tokio::test]
+async fn tasks_only_join_milestones_of_their_owners_personal_projects() {
+    let app = TestApp::new().await;
+    let admin = app.admin().await;
+    let mira = app.member("mira").await;
+    let shared = project(&mira).await;
+    let shared_milestone = milestone(&mira, shared, "MVP").await;
+    let (foreign, _) = personal_item(&mira, "Private").await;
+    let foreign_milestone = milestone(&mira, foreign, "Hidden").await;
+
+    let mut messages = Vec::new();
+    for target in [shared_milestone, foreign_milestone, 999_999] {
+        let reply = admin
+            .post("/tasks", json!({ "title": "x", "milestone_id": target }))
+            .await;
+        assert_eq!(reply.status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(reply.body["error"]["field"], "milestone_id");
+        messages.push(reply.body);
+    }
+    assert!(messages.iter().all(|message| *message == messages[0]));
+    assert_eq!(admin.get("/tasks").await.body, json!([]));
+    let plan = mira.get(&format!("/projects/{shared}")).await.body;
+    assert_eq!(plan["items"], json!([]));
+    let plan = mira.get(&format!("/projects/{foreign}")).await.body;
+    assert_eq!(titles(&plan["items"]), ["Private"]);
+}
+
+#[tokio::test]
+async fn a_milestone_is_refused_next_to_an_item_or_a_parent_task() {
+    let app = TestApp::new().await;
+    let mira = app.member("mira").await;
+    let (project, replay) = personal_item(&mira, "Experience Replay").await;
+    let phase = milestone(&mira, project, "Phase IV-C").await;
+    let parent = task(&mira, json!({ "title": "Review buffer" })).await;
+
+    let both = mira
+        .post(
+            "/tasks",
+            json!({ "title": "x", "item_id": replay, "milestone_id": phase }),
+        )
+        .await;
+    assert_eq!(both.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(both.body["error"]["field"], "milestone_id");
+    let subtask = mira
+        .post(
+            "/tasks",
+            json!({ "title": "x", "parent_id": parent, "milestone_id": phase }),
+        )
+        .await;
+    assert_eq!(subtask.status, StatusCode::CONFLICT);
+    let plan = mira.get(&format!("/projects/{project}")).await.body;
+    assert_eq!(titles(&plan["items"]), ["Experience Replay"]);
+}
+
+#[tokio::test]
 async fn tasks_only_link_to_items_of_their_owners_personal_projects() {
     let app = TestApp::new().await;
     let admin = app.admin().await;

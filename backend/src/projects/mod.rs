@@ -4,7 +4,7 @@ mod milestones;
 mod model;
 mod service;
 
-pub use items::is_personal as is_personal_item;
+pub use items::{create_in_milestone, is_personal as is_personal_item};
 use utoipa_axum::{router::OpenApiRouter, routes};
 
 use crate::api::AppState;
