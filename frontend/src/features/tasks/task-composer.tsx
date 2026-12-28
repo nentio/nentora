@@ -11,7 +11,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { personalProjectsQuery, useItemContext } from '@/features/projects/api'
+import { personalItemsQuery, personalProjectsQuery } from '@/features/projects/api'
 import { ItemPicker } from '@/features/projects/item-picker'
 import { formatDay, formatDue, type IsoDate } from '@/lib/dates'
 import { useToday } from '@/lib/use-today'
@@ -23,6 +23,7 @@ import { describeRecurrence, followDate } from './recurrence'
 
 interface Draft {
   title: string
+  titleFromItem: boolean
   scheduled: IsoDate | null
   deadline: IsoDate | null
   recurrence: Recurrence | null
@@ -33,6 +34,7 @@ interface Draft {
 
 const EMPTY_DRAFT: Draft = {
   title: '',
+  titleFromItem: false,
   scheduled: null,
   deadline: null,
   recurrence: null,
@@ -52,13 +54,28 @@ export function TaskComposer({ defaultDate, itemId: fixedItemId, announce = fals
   const today = useToday()
   const create = useCreateTask()
   const [draft, setDraft] = useState<Draft>({ ...EMPTY_DRAFT, scheduled: defaultDate, itemId: fixedItemId ?? null })
-  const { title, scheduled, deadline, recurrence, priority, itemId, milestoneId } = draft
-  const chosenItem = useItemContext(itemId)?.item
+  const { title, titleFromItem, scheduled, deadline, recurrence, priority, itemId, milestoneId } = draft
+  const { data: items = [] } = useQuery(personalItemsQuery)
+  const chosenItem = items.find((item) => item.id === itemId)
   const { data: projects = [] } = useQuery(personalProjectsQuery)
   const chosenMilestone = projects
     .flatMap((project) => project.milestones)
     .find((milestone) => milestone.id === milestoneId)
   const change = (changes: Partial<Draft>) => setDraft((current) => ({ ...current, ...changes }))
+
+  function chooseItem(id: number | null) {
+    const item = items.find((entry) => entry.id === id)
+    const untitled = !title.trim() || titleFromItem
+    change({
+      itemId: id,
+      milestoneId: null,
+      ...(untitled && { title: item?.title ?? '', titleFromItem: item !== undefined }),
+    })
+  }
+
+  function chooseMilestone(id: number) {
+    change({ itemId: null, milestoneId: id, ...(titleFromItem && { title: '', titleFromItem: false }) })
+  }
 
   function submit(keepOpen: boolean) {
     const trimmed = title.trim()
@@ -81,7 +98,7 @@ export function TaskComposer({ defaultDate, itemId: fixedItemId, announce = fals
           },
         },
       )
-      .catch(() => setDraft((current) => (current.title ? current : draft)))
+      .catch(() => setDraft((current) => (current.title && !current.titleFromItem ? current : draft)))
     setDraft({ ...EMPTY_DRAFT, scheduled, itemId, milestoneId })
   }
 
@@ -105,7 +122,7 @@ export function TaskComposer({ defaultDate, itemId: fixedItemId, announce = fals
         placeholder="What needs doing?"
         maxLength={300}
         value={title}
-        onChange={(event) => change({ title: event.target.value })}
+        onChange={(event) => change({ title: event.target.value, titleFromItem: false })}
         onKeyDown={onKeyDown}
         className={cn('w-full bg-transparent outline-none placeholder:text-muted-foreground', announce && 'text-lg')}
       />
@@ -156,9 +173,9 @@ export function TaskComposer({ defaultDate, itemId: fixedItemId, announce = fals
         {fixedItemId === undefined && (
           <ItemPicker
             value={itemId}
-            onChange={(id) => change({ itemId: id, milestoneId: null })}
+            onChange={chooseItem}
             milestoneId={milestoneId}
-            onChooseMilestone={(id) => change({ itemId: null, milestoneId: id })}
+            onChooseMilestone={chooseMilestone}
           >
             <Chip active={itemId !== null || milestoneId !== null} icon={<FolderKanban />}>
               <span className="max-w-40 truncate">{chosenItem?.title ?? chosenMilestone?.name ?? 'Project'}</span>
