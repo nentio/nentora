@@ -1,7 +1,7 @@
 use sqlx::{SqliteConnection, SqlitePool, types::Json};
 
 use super::{
-    model::{CreateItem, Item, MoveItem, PersonalItem, UpdateItem},
+    model::{CreateItem, Item, ItemStatus, MoveItem, PersonalItem, UpdateItem},
     service::load_visible,
 };
 use crate::{
@@ -131,6 +131,31 @@ pub async fn create(
     let item = load(&mut transaction, user_id, result.last_insert_rowid()).await?;
     transaction.commit().await?;
     Ok(item)
+}
+
+pub async fn create_in_milestone(
+    connection: &mut SqliteConnection,
+    owner_id: i64,
+    milestone_id: i64,
+    title: &str,
+) -> ApiResult<Option<i64>> {
+    Ok(sqlx::query_scalar(
+        "INSERT INTO project_items
+            (project_id, milestone_id, title, status, position, created_by, created_at, updated_at)
+         SELECT projects.id, milestones.id, ?3, ?4,
+             (SELECT coalesce(max(position), 0) + 1 FROM project_items WHERE project_id = projects.id),
+             ?1, ?5, ?5
+         FROM milestones JOIN projects ON projects.id = milestones.project_id
+         WHERE milestones.id = ?2 AND projects.owner_id = ?1
+         RETURNING id",
+    )
+    .bind(owner_id)
+    .bind(milestone_id)
+    .bind(title)
+    .bind(ItemStatus::Planned)
+    .bind(Timestamp::now())
+    .fetch_optional(connection)
+    .await?)
 }
 
 pub async fn update(

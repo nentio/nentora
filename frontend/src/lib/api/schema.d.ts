@@ -564,6 +564,7 @@ export interface components {
         CreateProject: {
             description?: string;
             name: string;
+            repository_url?: string | null;
             /** Format: date */
             start_date?: string | null;
             status: components["schemas"]["ProjectStatus"];
@@ -576,6 +577,8 @@ export interface components {
             description?: string;
             /** Format: int64 */
             item_id?: number | null;
+            /** Format: int64 */
+            milestone_id?: number | null;
             /** Format: int64 */
             parent_id?: number | null;
             priority?: components["schemas"]["Priority"];
@@ -696,6 +699,7 @@ export interface components {
             name: string;
             personal: boolean;
             progress: components["schemas"]["Progress"];
+            repository_url: string | null;
             /** Format: date */
             start_date: string | null;
             status: components["schemas"]["ProjectStatus"];
@@ -813,6 +817,7 @@ export interface components {
         UpdateProject: {
             description?: string | null;
             name?: string | null;
+            repository_url?: string | null;
             /** Format: date */
             start_date?: string | null;
             status?: components["schemas"]["ProjectStatus"] | null;

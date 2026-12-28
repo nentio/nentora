@@ -55,6 +55,42 @@ test('archives, restores, and deletes a project', async ({ page, member }) => {
   await expect(page.getByText(name)).toHaveCount(0)
 })
 
+test('links a project to its repository', async ({ page, member }) => {
+  await page.getByRole('region', { name: 'Nentio Lab' }).getByRole('link', { name: 'Projects', exact: true }).click()
+  await page.getByRole('button', { name: 'New project' }).click()
+  await page.getByLabel('Name').fill(`Repository of ${member}`)
+  await page.getByLabel('Repository link').fill('ssh://git@github.com/nentio/nentora')
+  await page.getByRole('button', { name: 'Create project' }).click()
+  await expect(page.getByText('Enter a full address that starts with http:// or https://.')).toBeVisible()
+  await page.getByLabel('Repository link').fill('https://github.com/nentio/nentora')
+  await page.getByRole('button', { name: 'Create project' }).click()
+  const link = page.getByRole('link', { name: 'Repository', exact: true })
+  await expect(link).toHaveAttribute('href', 'https://github.com/nentio/nentora')
+
+  await page.getByRole('button', { name: 'Project actions' }).click()
+  await page.getByRole('menuitem', { name: 'Edit details' }).click()
+  await page.getByLabel('Repository link').fill('')
+  await page.getByRole('button', { name: 'Save changes' }).click()
+  await expect(page.getByRole('dialog')).toBeHidden()
+  await expect(link).toHaveCount(0)
+})
+
+test.describe('on a phone in landscape', () => {
+  test.use({ viewport: { width: 844, height: 340 }, hasTouch: true, isMobile: true })
+
+  test('reaches every part of the project dialog', async ({ page, member }) => {
+    expect(member).toBeTruthy()
+    await page.goto('/projects')
+    await page.getByRole('button', { name: 'New project' }).click()
+    const create = page.getByRole('button', { name: 'Create project' })
+    await create.scrollIntoViewIfNeeded()
+    await expect(create).toBeInViewport({ ratio: 1 })
+    const heading = page.getByRole('heading', { name: 'New project' })
+    await heading.scrollIntoViewIfNeeded()
+    await expect(heading).toBeInViewport({ ratio: 1 })
+  })
+})
+
 test('discards a new item with Escape', async ({ page, member }) => {
   await page.getByRole('region', { name: 'Nentio Lab' }).getByRole('link', { name: 'Projects', exact: true }).click()
   await page.getByRole('button', { name: 'New project' }).click()

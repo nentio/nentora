@@ -1790,6 +1790,12 @@
           "name": {
             "type": "string"
           },
+          "repository_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "start_date": {
             "type": [
               "string",
@@ -1827,6 +1833,13 @@
             "type": "string"
           },
           "item_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "milestone_id": {
             "type": [
               "integer",
               "null"
@@ -2256,6 +2269,7 @@
           "status",
           "start_date",
           "target_date",
+          "repository_url",
           "archived_at",
           "created_at",
           "updated_at",
@@ -2298,6 +2312,12 @@
           },
           "progress": {
             "$ref": "#/components/schemas/Progress"
+          },
+          "repository_url": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "start_date": {
             "type": [
@@ -2790,6 +2810,12 @@
             ]
           },
           "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "repository_url": {
             "type": [
               "string",
               "null"

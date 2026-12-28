@@ -11,7 +11,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { personalItemsQuery } from '@/features/projects/api'
+import { personalItemsQuery, personalProjectsQuery } from '@/features/projects/api'
 import { ItemPicker } from '@/features/projects/item-picker'
 import { formatDay, formatDue, type IsoDate } from '@/lib/dates'
 import { useToday } from '@/lib/use-today'
@@ -29,6 +29,7 @@ interface Draft {
   recurrence: Recurrence | null
   priority: Priority
   itemId: number | null
+  milestoneId: number | null
 }
 
 const EMPTY_DRAFT: Draft = {
@@ -39,6 +40,7 @@ const EMPTY_DRAFT: Draft = {
   recurrence: null,
   priority: 'none',
   itemId: null,
+  milestoneId: null,
 }
 
 interface TaskComposerProps {
@@ -52,15 +54,27 @@ export function TaskComposer({ defaultDate, itemId: fixedItemId, announce = fals
   const today = useToday()
   const create = useCreateTask()
   const [draft, setDraft] = useState<Draft>({ ...EMPTY_DRAFT, scheduled: defaultDate, itemId: fixedItemId ?? null })
-  const { title, titleFromItem, scheduled, deadline, recurrence, priority, itemId } = draft
+  const { title, titleFromItem, scheduled, deadline, recurrence, priority, itemId, milestoneId } = draft
   const { data: items = [] } = useQuery(personalItemsQuery)
   const chosenItem = items.find((item) => item.id === itemId)
+  const { data: projects = [] } = useQuery(personalProjectsQuery)
+  const chosenMilestone = projects
+    .flatMap((project) => project.milestones)
+    .find((milestone) => milestone.id === milestoneId)
   const change = (changes: Partial<Draft>) => setDraft((current) => ({ ...current, ...changes }))
 
   function chooseItem(id: number | null) {
     const item = items.find((entry) => entry.id === id)
     const untitled = !title.trim() || titleFromItem
-    change({ itemId: id, ...(untitled && { title: item?.title ?? '', titleFromItem: item !== undefined }) })
+    change({
+      itemId: id,
+      milestoneId: null,
+      ...(untitled && { title: item?.title ?? '', titleFromItem: item !== undefined }),
+    })
+  }
+
+  function chooseMilestone(id: number) {
+    change({ itemId: null, milestoneId: id, ...(titleFromItem && { title: '', titleFromItem: false }) })
   }
 
   function submit(keepOpen: boolean) {
@@ -68,7 +82,15 @@ export function TaskComposer({ defaultDate, itemId: fixedItemId, announce = fals
     if (!trimmed) return
     create
       .mutateAsync(
-        { title: trimmed, scheduled_date: scheduled, deadline, recurrence, priority, item_id: itemId },
+        {
+          title: trimmed,
+          scheduled_date: scheduled,
+          deadline,
+          recurrence,
+          priority,
+          item_id: itemId,
+          milestone_id: milestoneId,
+        },
         {
           onSuccess: () => {
             if (announce) toast(`Added to ${scheduled ? formatDay(scheduled, today) : 'Inbox'}`)
@@ -77,7 +99,7 @@ export function TaskComposer({ defaultDate, itemId: fixedItemId, announce = fals
         },
       )
       .catch(() => setDraft((current) => (current.title && !current.titleFromItem ? current : draft)))
-    setDraft({ ...EMPTY_DRAFT, scheduled, itemId })
+    setDraft({ ...EMPTY_DRAFT, scheduled, itemId, milestoneId })
   }
 
   function onKeyDown(event: KeyboardEvent) {
@@ -149,9 +171,14 @@ export function TaskComposer({ defaultDate, itemId: fixedItemId, announce = fals
           </DropdownMenuContent>
         </DropdownMenu>
         {fixedItemId === undefined && (
-          <ItemPicker value={itemId} onChange={chooseItem}>
-            <Chip active={itemId !== null} icon={<FolderKanban />}>
-              <span className="max-w-40 truncate">{chosenItem?.title ?? 'Project'}</span>
+          <ItemPicker
+            value={itemId}
+            onChange={chooseItem}
+            milestoneId={milestoneId}
+            onChooseMilestone={chooseMilestone}
+          >
+            <Chip active={itemId !== null || milestoneId !== null} icon={<FolderKanban />}>
+              <span className="max-w-40 truncate">{chosenItem?.title ?? chosenMilestone?.name ?? 'Project'}</span>
             </Chip>
           </ItemPicker>
         )}

@@ -3,6 +3,7 @@ import type { Milestone, PersonalItem, Project } from './api'
 import {
   findItemContext,
   linkableItems,
+  openMilestones,
   percentage,
   progressLabel,
   progressOutsideMilestones,
@@ -31,6 +32,7 @@ function project(fields: Partial<Project>): Project {
     status: 'active',
     start_date: null,
     target_date: null,
+    repository_url: null,
     archived_at: null,
     created_at: '2026-12-01T09:00:00Z',
     updated_at: '2026-12-01T09:00:00Z',
@@ -69,6 +71,12 @@ describe('planning', () => {
       ],
     })
     expect(progressOutsideMilestones(planned)).toEqual({ completed: 1, committed: 2 })
+  })
+
+  it('offers the open milestones of projects that are not archived', () => {
+    const milestones = [milestone(1, {}), milestone(2, { completed_at: '2026-12-20T10:00:00Z' })]
+    expect(openMilestones(project({ milestones })).map((entry) => entry.id)).toEqual([1])
+    expect(openMilestones(project({ milestones, archived_at: '2026-12-01T09:00:00Z' }))).toEqual([])
   })
 
   it('orders open, dated milestones across projects', () => {
