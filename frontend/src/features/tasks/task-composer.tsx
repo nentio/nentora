@@ -23,6 +23,7 @@ import { describeRecurrence, followDate } from './recurrence'
 
 interface Draft {
   title: string
+  titleFromItem: boolean
   scheduled: IsoDate | null
   deadline: IsoDate | null
   recurrence: Recurrence | null
@@ -32,6 +33,7 @@ interface Draft {
 
 const EMPTY_DRAFT: Draft = {
   title: '',
+  titleFromItem: false,
   scheduled: null,
   deadline: null,
   recurrence: null,
@@ -50,15 +52,15 @@ export function TaskComposer({ defaultDate, itemId: fixedItemId, announce = fals
   const today = useToday()
   const create = useCreateTask()
   const [draft, setDraft] = useState<Draft>({ ...EMPTY_DRAFT, scheduled: defaultDate, itemId: fixedItemId ?? null })
-  const { title, scheduled, deadline, recurrence, priority, itemId } = draft
+  const { title, titleFromItem, scheduled, deadline, recurrence, priority, itemId } = draft
   const { data: items = [] } = useQuery(personalItemsQuery)
   const chosenItem = items.find((item) => item.id === itemId)
   const change = (changes: Partial<Draft>) => setDraft((current) => ({ ...current, ...changes }))
 
   function chooseItem(id: number | null) {
-    const untitled = !title.trim() || title === chosenItem?.title
-    const nextTitle = items.find((item) => item.id === id)?.title
-    change({ itemId: id, title: untitled && nextTitle ? nextTitle : title })
+    const item = items.find((entry) => entry.id === id)
+    const untitled = !title.trim() || titleFromItem
+    change({ itemId: id, ...(untitled && { title: item?.title ?? '', titleFromItem: item !== undefined }) })
   }
 
   function submit(keepOpen: boolean) {
@@ -74,7 +76,7 @@ export function TaskComposer({ defaultDate, itemId: fixedItemId, announce = fals
           },
         },
       )
-      .catch(() => setDraft((current) => (current.title ? current : draft)))
+      .catch(() => setDraft((current) => (current.title && !current.titleFromItem ? current : draft)))
     setDraft({ ...EMPTY_DRAFT, scheduled, itemId })
   }
 
@@ -98,7 +100,7 @@ export function TaskComposer({ defaultDate, itemId: fixedItemId, announce = fals
         placeholder="What needs doing?"
         maxLength={300}
         value={title}
-        onChange={(event) => change({ title: event.target.value })}
+        onChange={(event) => change({ title: event.target.value, titleFromItem: false })}
         onKeyDown={onKeyDown}
         className={cn('w-full bg-transparent outline-none placeholder:text-muted-foreground', announce && 'text-lg')}
       />

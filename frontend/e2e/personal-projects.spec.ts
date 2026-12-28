@@ -144,12 +144,41 @@ test('titles an untitled task after the project item it is linked to', async ({ 
   await dialog.getByRole('button', { name: 'Experience Replay' }).click()
   await page.getByRole('option', { name: 'Opening book' }).click()
   await expect(title).toHaveValue('Opening book')
+  await dialog.getByRole('button', { name: 'Opening book' }).click()
+  await page.getByRole('option', { name: 'Remove from project' }).click()
+  await expect(title).toHaveValue('')
+  await dialog.getByRole('button', { name: 'Project' }).click()
+  await page.getByRole('option', { name: 'Opening book' }).click()
   await title.fill('Collect openings')
   await dialog.getByRole('button', { name: 'Opening book' }).click()
   await page.getByRole('option', { name: /Experience Replay/ }).click()
   await expect(title).toHaveValue('Collect openings')
   await page.getByRole('button', { name: 'Add task' }).click()
   await expect(row(page, 'Collect openings')).toContainText('Experience Replay')
+})
+
+test('brings back a task that cannot be saved after an item was chosen for the next one', async ({ page, member }) => {
+  expect(member).toBeTruthy()
+  await planReplay(page)
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Today', level: 1 })).toBeVisible()
+  let fail = () => {}
+  const failing = new Promise<void>((resolve) => (fail = resolve))
+  await page.route('**/api/v1/tasks', async (route) => {
+    if (route.request().method() !== 'POST') return route.continue()
+    await failing
+    await route.fulfill({ status: 400, json: {} })
+  })
+  await page.keyboard.press('n')
+  const title = page.getByLabel('Task title')
+  await title.fill('Plot the losses')
+  await page.keyboard.press('Shift+Enter')
+  await expect(title).toHaveValue('')
+  await page.getByRole('dialog').getByRole('button', { name: 'Project' }).click()
+  await page.getByRole('option', { name: /Experience Replay/ }).click()
+  await expect(title).toHaveValue('Experience Replay')
+  fail()
+  await expect(title).toHaveValue('Plot the losses')
 })
 
 test('keeps a repeating task in its item', async ({ page, member }) => {
